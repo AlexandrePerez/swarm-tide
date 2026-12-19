@@ -54,6 +54,42 @@ export class Renderer {
     const ctx = this.context;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.pixels, 0, 0, displayWidth, displayHeight);
+    for (const point of sim.controlPoints) {
+      const x = (point.centerX2 / 2 + 0.5) * displayWidth / width;
+      const y = (point.centerY2 / 2 + 0.5) * displayHeight / height;
+      const rx = point.radius * displayWidth / width, ry = point.radius * displayHeight / height;
+      const color = point.owner === -1 ? '#b7c8d3' : point.owner === 0 ? '#3ddaeb' : '#ff9e55';
+      const contested = point.presence[0] > 0 && point.presence[1] > 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+      ctx.fillStyle = '#09131d30';
+      ctx.fill();
+      ctx.strokeStyle = '#09131d';
+      ctx.lineWidth = 4 * dpr;
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 * dpr;
+      if (contested) ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (point.progress > 0 && point.challenger !== -1) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx + 3 * dpr, ry + 3 * dpr, 0, -Math.PI / 2,
+          -Math.PI / 2 + 2 * Math.PI * point.progress / sim.config.captureTicks);
+        ctx.strokeStyle = point.challenger === 0 ? '#3ddaeb' : '#ff9e55';
+        ctx.lineWidth = 3 * dpr;
+        ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#09131d';
+      ctx.lineWidth = 2 * dpr;
+      ctx.beginPath();
+      ctx.arc(x, y, 3 * dpr, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     sim.targets.forEach((point, player) => {
       const x = (point.x + 0.5) * displayWidth / width;
       const y = (point.y + 0.5) * displayHeight / height;

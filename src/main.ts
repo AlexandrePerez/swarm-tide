@@ -1,6 +1,6 @@
 import './style.css';
 import { Simulation } from './simulation/engine.ts';
-import { presetConfig } from './simulation/types.ts';
+import { presetConfig, MAX_POPULATION } from './simulation/types.ts';
 import type { Config, PlayerId } from './simulation/types.ts';
 import { Recorder, Playback } from './replay.ts';
 import type { Replay } from './replay.ts';
@@ -27,15 +27,21 @@ const message = (text: string) => { el('replay-message').textContent = text; };
 const number = (n: number) => n.toLocaleString('en-US');
 
 function configFromForm(): Config {
-  return { ...presetConfig(value('population')), map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
+  const base = presetConfig(value('population'));
+  const cap = Math.max(base.population, Math.min(MAX_POPULATION, base.width * base.height, value('population-cap')));
+  el<HTMLInputElement>('population-cap').value = String(cap);
+  return { ...base, map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
     lateral: value('lateral'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
-    health: value('health'), damage: value('damage'), regeneration: value('regeneration') };
+    health: value('health'), damage: value('damage'), regeneration: value('regeneration'),
+    controlPoints: value('control-mode') === 1, populationCap: cap,
+    captureTicks: value('capture-ticks'), productionRate: value('production-rate') };
 }
 function loadFormConfig(config: Readonly<Config>): void {
   const fields: Record<string, number> = {
     population: config.population, seed: config.seed, neighbors: config.neighbors, lateral: config.lateral,
     'attack-range': config.attackRange, directional: Number(config.directional), health: config.health,
-    damage: config.damage, regeneration: config.regeneration,
+    damage: config.damage, regeneration: config.regeneration, 'control-mode': Number(config.controlPoints),
+    'population-cap': config.populationCap, 'capture-ticks': config.captureTicks, 'production-rate': config.productionRate,
   };
   el<HTMLSelectElement>('map-select').value = config.map;
   const population = el<HTMLSelectElement>('population');
@@ -83,6 +89,13 @@ function updateDashboard(): void {
   updateComparison('contacts-fill', 'Contacts', ...sim.engaged);
   updateComparison('damage-fill', 'Damage per second', ...metrics.damagePerSecond);
   el('tick-count').textContent = `TICK ${number(sim.tick)}`;
+  const summary = el('control-summary');
+  summary.hidden = !sim.config.controlPoints;
+  if (sim.config.controlPoints) {
+    const cyan = sim.controlPoints.filter(point => point.owner === 0).length;
+    const amber = sim.controlPoints.filter(point => point.owner === 1).length;
+    summary.textContent = `POINTS ${cyan}–${amber} · ${number(sim.counts[0] + sim.counts[1])}/${number(sim.config.populationCap)}`;
+  }
   const end = el('end-banner');
   end.hidden = sim.counts[0] > 0 && sim.counts[1] > 0;
   if (!end.hidden) end.textContent = sim.counts[0] === sim.counts[1] ? 'Draw' : sim.counts[0] > 0 ? 'Cyan wins' : 'Amber wins';

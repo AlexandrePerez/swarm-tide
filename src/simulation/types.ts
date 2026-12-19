@@ -1,5 +1,5 @@
-export const ENGINE_VERSION = 3;
-export const SNAPSHOT_VERSION = 3;
+export const ENGINE_VERSION = 4;
+export const SNAPSHOT_VERSION = 4;
 export const MAX_POPULATION = 100_000;
 
 export type PlayerId = 0 | 1;
@@ -18,19 +18,32 @@ export interface Config {
   health: number;
   damage: number;
   regeneration: number;
+  controlPoints: boolean;
+  populationCap: number;
+  captureTicks: number;
+  productionRate: number;
 }
-export type VersionTwoConfig = Omit<Config, 'map'>;
+export type VersionThreeConfig = Omit<Config, 'controlPoints' | 'populationCap' | 'captureTicks' | 'productionRate'>;
+export type VersionTwoConfig = Omit<VersionThreeConfig, 'map'>;
 export type LegacyConfig = Omit<VersionTwoConfig, 'attackRange' | 'directional'>;
 export interface TargetCommand extends Point { tick: number; playerId: PlayerId }
+export type PointOwner = -1 | PlayerId;
+export interface ControlPointState {
+  owner: PointOwner;
+  challenger: PointOwner;
+  progress: number;
+  credit: number;
+}
 export interface Snapshot {
   version: number;
   engineVersion: number;
-  config: Config | VersionTwoConfig | LegacyConfig;
+  config: Config | VersionThreeConfig | VersionTwoConfig | LegacyConfig;
   tick: number;
   randomState: number;
   targets: [Point, Point];
   positions: number[];
   health: number[];
+  controlPoints?: ControlPointState[];
 }
 
 export const POPULATIONS = [1000, 5000, 10000, 25000, 50000, 100000] as const;
@@ -40,7 +53,8 @@ export function presetConfig(population = 5000): Config {
   const index = POPULATIONS.findIndex(value => value >= population);
   const width = WIDTHS[index < 0 ? WIDTHS.length - 1 : index];
   return { width, height: width * 9 / 16, population, map: 'empty', seed: 1, neighbors: 8,
-    lateral: 0, attackRange: 1, directional: false, health: 12, damage: 1, regeneration: 0 };
+    lateral: 0, attackRange: 1, directional: false, health: 12, damage: 1, regeneration: 0,
+    controlPoints: false, populationCap: population, captureTicks: 180, productionRate: 120 };
 }
 
 export function integer(value: unknown, min: number, max: number, label: string): asserts value is number {
@@ -63,6 +77,11 @@ export function validateConfig(config: Config): void {
   integer(config.health, 1, 65535, 'health');
   integer(config.damage, 0, 65535, 'damage');
   integer(config.regeneration, 0, 65535, 'regeneration');
+  if (typeof config.controlPoints !== 'boolean') throw new Error('Invalid control point flag');
+  integer(config.populationCap, config.population, MAX_POPULATION, 'population cap');
+  integer(config.captureTicks, 1, 3600, 'capture ticks');
+  integer(config.productionRate, 0, 6000, 'production rate');
+  if (config.controlPoints && (config.width < 16 || config.height < 12)) throw new Error('Control point map is too small');
 }
 
 export function validatePoint(point: Point, config: Pick<Config, 'width' | 'height'>): void {

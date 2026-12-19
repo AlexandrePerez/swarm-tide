@@ -1,0 +1,70 @@
+import type { Simulation } from './simulation/engine.ts';
+
+const COLORS = [[61, 218, 234], [255, 158, 85]];
+
+export class Renderer {
+  private readonly pixels: HTMLCanvasElement;
+  private readonly pixelContext: CanvasRenderingContext2D;
+  private readonly context: CanvasRenderingContext2D;
+  private image: ImageData | undefined;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.context = canvas.getContext('2d', { alpha: false })!;
+    this.pixels = document.createElement('canvas');
+    this.pixelContext = this.pixels.getContext('2d', { alpha: false })!;
+  }
+
+  render(sim: Simulation): void {
+    const { width, height, health: maxHealth } = sim.config;
+    if (!this.image || this.image.width !== width || this.image.height !== height) {
+      this.pixels.width = width;
+      this.pixels.height = height;
+      this.image = this.pixelContext.createImageData(width, height);
+    }
+    const image = this.image;
+    const data = image.data;
+    // Uint8ClampedArray writes are independent of machine endianness.
+    for (let cell = 0, index = 0; cell < sim.occupancy.length; cell++, index += 4) {
+      const id = sim.occupancy[cell];
+      if (id === -1) {
+        data[index] = 9; data[index + 1] = 19; data[index + 2] = 29;
+      } else {
+        const color = COLORS[sim.playerOf(id)];
+        const brightness = 0.48 + 0.52 * sim.health[id] / maxHealth;
+        data[index] = color[0] * brightness;
+        data[index + 1] = color[1] * brightness;
+        data[index + 2] = color[2] * brightness;
+      }
+      data[index + 3] = 255;
+    }
+    this.pixelContext.putImageData(image, 0, 0);
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const displayWidth = Math.max(1, Math.round(rect.width * dpr));
+    const displayHeight = Math.max(1, Math.round(rect.height * dpr));
+    if (this.canvas.width !== displayWidth || this.canvas.height !== displayHeight) {
+      this.canvas.width = displayWidth;
+      this.canvas.height = displayHeight;
+    }
+    const ctx = this.context;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.pixels, 0, 0, displayWidth, displayHeight);
+    sim.targets.forEach((point, player) => {
+      const x = (point.x + 0.5) * displayWidth / width;
+      const y = (point.y + 0.5) * displayHeight / height;
+      const radius = 8 * dpr;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, 2 * Math.PI);
+      ctx.moveTo(x - radius - 4 * dpr, y);
+      ctx.lineTo(x + radius + 4 * dpr, y);
+      ctx.moveTo(x, y - radius - 4 * dpr);
+      ctx.lineTo(x, y + radius + 4 * dpr);
+      ctx.strokeStyle = '#09131d';
+      ctx.lineWidth = 4 * dpr;
+      ctx.stroke();
+      ctx.strokeStyle = player === 0 ? '#3ddaeb' : '#ff9e55';
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.stroke();
+    });
+  }
+}

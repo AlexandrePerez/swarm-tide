@@ -6,7 +6,9 @@ Swarm Tide is a mobile-first real-time strategy game about directing a single sw
 
 ## Development
 
-Use Node.js 24 and npm (or pnpm with the committed lockfile).
+Use Node.js 24 and pnpm 11.25.0 (the version declared in package.json).
+
+Install pnpm with `npm install --global pnpm@11.25.0` if it is missing.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -16,11 +18,16 @@ pnpm build
 pnpm bench
 pnpm exec playwright install
 pnpm test:e2e
+pnpm bench:browser
 ```
 
 In the sandbox, drag or tap the map to move the cyan swarm's target. Switch the opponent to manual control to experiment with both sides. Change simulation rules and press Reset to start a fresh run. The replay controls export, import, play and verify runs.
 
 For a phone on the same local network, run `pnpm dev --host 0.0.0.0`, open the network URL printed by Vite and rotate to landscape. For the hosted build, use [GitHub Pages](https://alexandreperez.github.io/swarm-tide/) once deployed.
+
+## Deployment
+
+In the repository's settings, open **Pages**, set the publishing source to **GitHub Actions**, and allow the default branch to deploy to the `github-pages` environment. The workflow tests and builds the site on pushes to `main`; it can also be started manually. Pull requests run the separate validation workflow.
 
 ## Documentation
 

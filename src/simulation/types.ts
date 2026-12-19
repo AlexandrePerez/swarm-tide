@@ -1,0 +1,61 @@
+export const ENGINE_VERSION = 1;
+export const SNAPSHOT_VERSION = 1;
+export const MAX_POPULATION = 100_000;
+
+export type PlayerId = 0 | 1;
+export interface Point { x: number; y: number }
+export interface Config {
+  width: number;
+  height: number;
+  population: number;
+  seed: number;
+  neighbors: 4 | 8;
+  lateral: number;
+  health: number;
+  damage: number;
+  regeneration: number;
+}
+export interface TargetCommand extends Point { tick: number; playerId: PlayerId }
+export interface Snapshot {
+  version: number;
+  engineVersion: number;
+  config: Config;
+  tick: number;
+  randomState: number;
+  targets: [Point, Point];
+  positions: number[];
+  health: number[];
+}
+
+export const POPULATIONS = [1000, 5000, 10000, 25000, 50000, 100000] as const;
+const WIDTHS = [96, 224, 320, 480, 672, 960];
+
+export function presetConfig(population = 5000): Config {
+  const index = POPULATIONS.findIndex(value => value >= population);
+  const width = WIDTHS[index < 0 ? WIDTHS.length - 1 : index];
+  return { width, height: width * 9 / 16, population, seed: 1, neighbors: 8,
+    lateral: 0, health: 12, damage: 1, regeneration: 0 };
+}
+
+export function integer(value: unknown, min: number, max: number, label: string): asserts value is number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`Invalid ${label}: expected an integer in [${min}, ${max}]`);
+  }
+}
+
+export function validateConfig(config: Config): void {
+  integer(config.width, 2, 2048, 'width');
+  integer(config.height, 1, 2048, 'height');
+  integer(config.population, 2, Math.min(MAX_POPULATION, 2 * Math.floor(config.width / 2) * config.height), 'population');
+  integer(config.seed, 0, 0xffffffff, 'seed');
+  if (config.neighbors !== 4 && config.neighbors !== 8) throw new Error('Invalid neighbors');
+  integer(config.lateral, 0, 1, 'lateral allowance');
+  integer(config.health, 1, 65535, 'health');
+  integer(config.damage, 0, 65535, 'damage');
+  integer(config.regeneration, 0, 65535, 'regeneration');
+}
+
+export function validatePoint(point: Point, config: Config): void {
+  integer(point.x, 0, config.width - 1, 'target x');
+  integer(point.y, 0, config.height - 1, 'target y');
+}

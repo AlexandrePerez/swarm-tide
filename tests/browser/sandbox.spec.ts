@@ -4,13 +4,15 @@ import { fingerprint } from '../../scripts/scenario.ts';
 test('engine produces the same hash as Node', async ({ page }) => {
   const expected = fingerprint();
   const expectedLegacy = fingerprint(1);
+  const expectedVersionTwo = fingerprint(2);
+  const expectedObstacles = fingerprint(3, 'obstacles');
   await page.goto('/tests/browser/harness.html');
   const actual = await page.evaluate(async () => {
     const url = '/scripts/scenario.ts';
     const scenario = await import(url);
-    return [scenario.fingerprint(), scenario.fingerprint(1)];
+    return [scenario.fingerprint(), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles')];
   });
-  expect(actual).toEqual([expected, expectedLegacy]);
+  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles]);
 });
 
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
@@ -34,6 +36,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');
   await page.locator('#population').selectOption('1000');
+  await page.locator('#map-select').selectOption('obstacles');
   await page.locator('#attack-range').selectOption('3');
   await page.locator('#directional').selectOption('1');
   await page.locator('#lateral').selectOption('2');
@@ -49,6 +52,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await page.locator('#replay-file').setInputFiles(await download.path());
   await expect(page.locator('#replay-message')).toContainText('Imported replay');
   await expect(page.locator('#attack-range')).toHaveValue('3');
+  await expect(page.locator('#map-select')).toHaveValue('obstacles');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');
   await page.locator('#verify').click();

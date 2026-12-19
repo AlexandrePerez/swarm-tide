@@ -9,7 +9,7 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Tactical sandbox v0.3</p></div></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Terrain sandbox v0.4</p></div></div>
         <div class="scoreboard" aria-label="Swarm comparison">
           <span class="team-heading cyan">CYAN</span><span></span><span class="team-heading amber">AMBER</span>
           <strong class="population cyan" id="cyan-count">0</strong>
@@ -40,6 +40,7 @@
           <div class="settings-header"><h2>Simulation</h2><button id="close-settings" type="button" aria-label="Close settings">×</button></div>
           <section>
             <h3>Battle setup</h3>
+            <label>Map<select id="map-select"><option value="empty" selected>Empty arena</option><option value="obstacles">Three gates</option></select></label>
             <label>Population<select id="population"><option>1000</option><option>5000</option><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
             <label>Random seed<input id="seed" type="number" min="0" max="4294967295" value="1" step="1" /></label>
             <label>Opponent<select id="opponent"><option value="tactical" selected>Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>

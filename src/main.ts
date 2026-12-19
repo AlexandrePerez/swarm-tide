@@ -27,7 +27,7 @@ const message = (text: string) => { el('replay-message').textContent = text; };
 const number = (n: number) => n.toLocaleString('en-US');
 
 function configFromForm(): Config {
-  return { ...presetConfig(value('population')), seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
+  return { ...presetConfig(value('population')), map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
     lateral: value('lateral'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
     health: value('health'), damage: value('damage'), regeneration: value('regeneration') };
 }
@@ -37,6 +37,7 @@ function loadFormConfig(config: Readonly<Config>): void {
     'attack-range': config.attackRange, directional: Number(config.directional), health: config.health,
     damage: config.damage, regeneration: config.regeneration,
   };
+  el<HTMLSelectElement>('map-select').value = config.map;
   const population = el<HTMLSelectElement>('population');
   if (![...population.options].some(option => option.value === String(config.population))) {
     population.add(new Option(String(config.population), String(config.population)));

@@ -2,7 +2,7 @@
 
 **Control the swarm. Turn the tide.**
 
-Swarm Tide is a mobile-first real-time strategy game about directing a single swarm and winning through positioning, geometry and local combat. This experimental prototype explores movement and combat on an empty battlefield.
+Swarm Tide is a mobile-first real-time strategy game about directing a single swarm and winning through positioning, geometry and local combat. This experimental prototype explores movement and combat on open and obstructed battlefields.
 
 ## Development
 
@@ -30,6 +30,8 @@ Version 0.2 adds independently configurable attack range (1–3 cells), directio
 Version 0.3 starts with Tactical AI and the directional-combat playtest configuration. The opponent reacts to swarm positions, attempts flanks, evaluates local attack directions and can briefly disengage when heavily outnumbered. Patrol (easy) and manual control remain available. Population, contacts and damage per second use separate comparison bars.
 
 For a phone on the same local network, run `pnpm dev --host 0.0.0.0`, open the network URL printed by Vite and rotate to landscape. For the hosted build, use [GitHub Pages](https://alexandreperez.github.io/swarm-tide/) once deployed.
+
+Version 0.4 adds the **Three gates** map. Select it in Battle setup and reset. Symmetric obstacles block movement and attacks; the swarms navigate around the walls. Empty arena remains the default. Older replays remain supported.
 
 ## Deployment
 

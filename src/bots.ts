@@ -93,7 +93,7 @@ function sampledContacts(sim: Simulation, player: PlayerId): Contact[] {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
         const other = sim.occupancy[ny * width + nx];
-        if (other >= 0 && sim.playerOf(other) !== player) (offsets ??= []).push({ x: dx, y: dy });
+        if (other >= 0 && sim.playerOf(other) !== player && sim.canAttackFrom(x, y, nx, ny)) (offsets ??= []).push({ x: dx, y: dy });
       }
     }
     if (offsets) contacts.push({ x, y, offsets });
@@ -188,6 +188,7 @@ export class TacticalBot {
         target = this.engagementTarget(sim, own, rival, dx, dy, contact);
       }
     }
+    target = sim.resolveTarget(target);
     const current = sim.targets[this.player];
     if (current.x === target.x && current.y === target.y) return;
     return { tick: sim.tick, playerId: this.player, ...target };
@@ -228,8 +229,9 @@ export class TacticalBot {
     for (const [x, y] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]) {
       candidates.push(shifted(front, x, y, Math.max(8, own.radius), sim.config));
     }
-    let best = pressure, bestStrength = contactStrength(pressure, contacts);
-    for (const candidate of candidates.slice(1)) {
+    let best = sim.resolveTarget(pressure), bestStrength = contactStrength(best, contacts);
+    for (const proposed of candidates.slice(1)) {
+      const candidate = sim.resolveTarget(proposed);
       const strength = contactStrength(candidate, contacts);
       if (strength > bestStrength) { best = candidate; bestStrength = strength; }
     }

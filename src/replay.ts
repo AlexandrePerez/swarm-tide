@@ -2,7 +2,7 @@ import { Simulation } from './simulation/engine.ts';
 import { ENGINE_VERSION, integer, validatePoint } from './simulation/types.ts';
 import type { Snapshot, TargetCommand } from './simulation/types.ts';
 
-export const REPLAY_VERSION = 2;
+export const REPLAY_VERSION = 3;
 export interface Replay {
   version: number;
   engineVersion: number;
@@ -24,7 +24,7 @@ export class Recorder {
 
   finish(sim: Simulation): Replay {
     if (sim.engineVersion !== this.initial.engineVersion) throw new Error('Recorder engine version changed');
-    return { version: sim.engineVersion === 1 ? 1 : REPLAY_VERSION, engineVersion: sim.engineVersion, initial: structuredClone(this.initial),
+    return { version: sim.engineVersion === ENGINE_VERSION ? REPLAY_VERSION : sim.engineVersion, engineVersion: sim.engineVersion, initial: structuredClone(this.initial),
       commands: this.commands.map(command => ({ ...command })), endTick: sim.tick, expectedHash: sim.hash() };
   }
 }
@@ -35,8 +35,7 @@ export class Playback {
   private index = 0;
 
   constructor(replay: Replay) {
-    const supported = (replay.version === 1 && replay.engineVersion === 1) ||
-      (replay.version === REPLAY_VERSION && replay.engineVersion === ENGINE_VERSION);
+    const supported = replay.version === replay.engineVersion && [1, 2, REPLAY_VERSION].includes(replay.version);
     if (!supported || replay.initial.engineVersion !== replay.engineVersion) throw new Error('Unsupported replay version');
     this.sim = Simulation.fromSnapshot(replay.initial);
     integer(replay.endTick, this.sim.tick, 0xffffffff, 'end tick');

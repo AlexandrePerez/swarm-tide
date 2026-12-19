@@ -1,6 +1,6 @@
 {
   "name": "swarm-tide",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "bench": "node --experimental-strip-types scripts/benchmark.ts",
     "bench:combat": "node --experimental-strip-types scripts/combat-experiment.ts",
+    "bench:bot": "node --experimental-strip-types scripts/bot-experiment.ts",
     "bench:browser": "playwright test --config playwright.benchmark.config.ts"
   },
   "devDependencies": {

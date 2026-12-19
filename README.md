@@ -17,6 +17,7 @@ pnpm test
 pnpm build
 pnpm bench
 pnpm bench:combat
+pnpm bench:bot
 pnpm exec playwright install
 pnpm test:e2e
 pnpm bench:browser
@@ -25,6 +26,8 @@ pnpm bench:browser
 In the sandbox, drag or tap the map to move the cyan swarm's target. Switch the opponent to manual control to experiment with both sides. Change simulation rules and press Reset to start a fresh run. The replay controls export, import, play and verify runs.
 
 Version 0.2 adds independently configurable attack range (1–3 cells), directional combat and wide lateral detours. The HUD shows the latest engaged attacker counts and actual damage per real second. Imported replays continue with their original engine version; their rule settings are copied into the settings form for experiments in new runs.
+
+Version 0.3 starts with Tactical AI and the directional-combat playtest configuration. The opponent reacts to swarm positions, attempts flanks, evaluates local attack directions and can briefly disengage when heavily outnumbered. Patrol (easy) and manual control remain available. Population, contacts and damage per second use separate comparison bars.
 
 For a phone on the same local network, run `pnpm dev --host 0.0.0.0`, open the network URL printed by Vite and rotate to landscape. For the hosted build, use [GitHub Pages](https://alexandreperez.github.io/swarm-tide/) once deployed.
 
@@ -39,6 +42,7 @@ In the repository's settings, open **Pages**, set the publishing source to **Git
 - [Algorithm research](docs/ALGORITHM_RESEARCH.md)
 - [Benchmarks](docs/BENCHMARKS.md)
 - [Combat experiments](docs/COMBAT_EXPERIMENTS.md)
+- [Tactical opponent](docs/TACTICAL_OPPONENT.md)
 - [Agent instructions](AGENTS.md)
 
 ## Licensing

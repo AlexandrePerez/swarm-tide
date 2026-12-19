@@ -18,6 +18,9 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.getByRole('heading', { name: 'Swarm Tide' })).toBeVisible();
   const map = page.locator('#map');
   await expect(map).toBeVisible();
+  await expect(page.locator('#balance-fill')).toBeVisible();
+  await expect(page.locator('#contacts-fill').locator('..')).toBeVisible();
+  await expect(page.locator('#damage-fill').locator('..')).toBeVisible();
   if (testInfo.project.name === 'chromium' || isMobile) {
     await page.screenshot({ path: testInfo.outputPath('sandbox.png') });
   }
@@ -27,6 +30,9 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('#opponent')).toHaveValue('tactical');
+  await expect(page.locator('#directional')).toHaveValue('1');
+  await expect(page.locator('#lateral')).toHaveValue('2');
   await page.locator('#population').selectOption('1000');
   await page.locator('#attack-range').selectOption('3');
   await page.locator('#directional').selectOption('1');

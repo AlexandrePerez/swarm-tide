@@ -1,13 +1,15 @@
-export const ENGINE_VERSION = 2;
-export const SNAPSHOT_VERSION = 2;
+export const ENGINE_VERSION = 3;
+export const SNAPSHOT_VERSION = 3;
 export const MAX_POPULATION = 100_000;
 
 export type PlayerId = 0 | 1;
+export type MapId = 'empty' | 'obstacles';
 export interface Point { x: number; y: number }
 export interface Config {
   width: number;
   height: number;
   population: number;
+  map: MapId;
   seed: number;
   neighbors: 4 | 8;
   lateral: number;
@@ -17,12 +19,13 @@ export interface Config {
   damage: number;
   regeneration: number;
 }
-export type LegacyConfig = Omit<Config, 'attackRange' | 'directional'>;
+export type VersionTwoConfig = Omit<Config, 'map'>;
+export type LegacyConfig = Omit<VersionTwoConfig, 'attackRange' | 'directional'>;
 export interface TargetCommand extends Point { tick: number; playerId: PlayerId }
 export interface Snapshot {
   version: number;
   engineVersion: number;
-  config: Config | LegacyConfig;
+  config: Config | VersionTwoConfig | LegacyConfig;
   tick: number;
   randomState: number;
   targets: [Point, Point];
@@ -36,7 +39,7 @@ const WIDTHS = [96, 224, 320, 480, 672, 960];
 export function presetConfig(population = 5000): Config {
   const index = POPULATIONS.findIndex(value => value >= population);
   const width = WIDTHS[index < 0 ? WIDTHS.length - 1 : index];
-  return { width, height: width * 9 / 16, population, seed: 1, neighbors: 8,
+  return { width, height: width * 9 / 16, population, map: 'empty', seed: 1, neighbors: 8,
     lateral: 0, attackRange: 1, directional: false, health: 12, damage: 1, regeneration: 0 };
 }
 
@@ -50,6 +53,8 @@ export function validateConfig(config: Config): void {
   integer(config.width, 2, 2048, 'width');
   integer(config.height, 1, 2048, 'height');
   integer(config.population, 2, Math.min(MAX_POPULATION, 2 * Math.floor(config.width / 2) * config.height), 'population');
+  if (config.map !== 'empty' && config.map !== 'obstacles') throw new Error('Invalid map');
+  if (config.map === 'obstacles' && (config.width < 16 || config.height < 12)) throw new Error('Obstacle map is too small');
   integer(config.seed, 0, 0xffffffff, 'seed');
   if (config.neighbors !== 4 && config.neighbors !== 8) throw new Error('Invalid neighbors');
   integer(config.lateral, 0, 2, 'lateral allowance');

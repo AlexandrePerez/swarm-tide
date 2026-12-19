@@ -20,14 +20,18 @@ export function benchmarkSimulation(population: number, damage = 1): Simulation 
   return new Simulation({ ...presetConfig(population), seed: 314159, damage });
 }
 
-export function fingerprint(version: 1 | 2 = 2): string {
+export function fingerprint(version: 1 | 2 | 3 = 3, map: 'empty' | 'obstacles' = 'empty'): string {
   const baseline = benchmarkSimulation(5000);
   const initial = baseline.snapshot();
-  const { attackRange, directional, ...legacyConfig } = baseline.config;
+  const { map: ignoredMap, ...versionTwoConfig } = baseline.config;
+  const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
   const sim = version === 1
     ? Simulation.fromSnapshot({ ...initial, version: 1, engineVersion: 1, config: legacyConfig,
       health: initial.health.map(health => health / baseline.healthScale) })
-    : new Simulation({ ...baseline.config, attackRange: 2, directional: true, lateral: 2 });
+    : version === 2
+      ? Simulation.fromSnapshot({ ...initial, version: 2, engineVersion: 2,
+        config: { ...versionTwoConfig, attackRange: 2, directional: true, lateral: 2 } })
+      : new Simulation({ ...baseline.config, map, attackRange: 2, directional: true, lateral: 2 });
   for (let t = 0; t < 720; t++) sim.step(commandsForTick(sim));
   return sim.hash();
 }

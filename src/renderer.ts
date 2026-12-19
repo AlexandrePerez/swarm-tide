@@ -27,7 +27,11 @@ export class Renderer {
     // Uint8ClampedArray writes are independent of machine endianness.
     for (let cell = 0, index = 0; cell < sim.occupancy.length; cell++, index += 4) {
       const id = sim.occupancy[cell];
-      if (id === -1) {
+      if (sim.terrain[cell]) {
+        const boundary = cell % width === 0 || cell % width === width - 1 || cell < width || cell >= width * (height - 1) ||
+          !sim.terrain[cell - 1] || !sim.terrain[cell + 1] || !sim.terrain[cell - width] || !sim.terrain[cell + width];
+        data[index] = boundary ? 102 : 48; data[index + 1] = boundary ? 131 : 67; data[index + 2] = boundary ? 151 : 81;
+      } else if (id === -1) {
         data[index] = 9; data[index + 1] = 19; data[index + 2] = 29;
       } else {
         const color = COLORS[sim.playerOf(id)];

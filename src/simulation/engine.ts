@@ -1,6 +1,7 @@
 import { nextRandom, mix32 } from './random.ts';
 import { ENGINE_VERSION, SNAPSHOT_VERSION, integer, validateConfig, validatePoint } from './types.ts';
-import type { Config, LegacyConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
+import type { Config, LegacyConfig, VersionTwoConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
+import { createTerrain, nearestWalkable, buildDistanceField, clearLine } from './terrain.ts';
 
 // The first four directions are cardinal. The last four are diagonal.
 const DX = [1, 0, -1, 0, 1, -1, -1, 1];
@@ -33,6 +34,9 @@ export class Simulation {
   readonly healthScale: number;
   readonly maxHealth: number;
   readonly occupancy: Int32Array;
+  readonly terrain: Uint8Array;
+  private readonly fields?: [Int32Array, Int32Array];
+  private readonly navigationQueue?: Int32Array;
   readonly targets: [Point, Point];
   readonly counts: [number, number];
   readonly split: number;
@@ -46,12 +50,13 @@ export class Simulation {
   private readonly priorities: Uint32Array;
   private readonly incoming: Uint32Array;
 
-  constructor(input: Config | LegacyConfig, snapshot?: Snapshot) {
+  constructor(input: Config | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
-    if (this.engineVersion !== 1 && this.engineVersion !== ENGINE_VERSION) throw new Error('Unsupported engine version');
+    if (![1, 2, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
     if (snapshot && snapshot.version !== this.engineVersion) throw new Error('Unsupported snapshot version');
     const config: Config = { ...input, attackRange: 'attackRange' in input ? input.attackRange : 1,
-      directional: 'directional' in input ? input.directional : false };
+      directional: 'directional' in input ? input.directional : false,
+      map: 'map' in input ? input.map : 'empty' };
     validateConfig(config);
     if (this.engineVersion === 1 && (config.attackRange !== 1 || config.directional || config.lateral > 1)) {
       throw new Error('Version-one snapshots cannot use experimental rules');
@@ -59,6 +64,8 @@ export class Simulation {
     if (snapshot?.engineVersion === 2 && (!('attackRange' in input) || !('directional' in input))) {
       throw new Error('Version-two snapshots require experimental rule fields');
     }
+    if (this.engineVersion < 3 && config.map !== 'empty') throw new Error('Old snapshots require the empty map');
+    if (snapshot?.engineVersion === 3 && !('map' in input)) throw new Error('Version-three snapshots require a map');
     this.healthScale = this.engineVersion === 1 ? 1 : 4;
     this.maxHealth = config.health * this.healthScale;
     this.config = Object.freeze({ ...config });
@@ -67,6 +74,11 @@ export class Simulation {
     this.positions = new Int32Array(population).fill(-1);
     this.health = new Uint32Array(population);
     this.occupancy = new Int32Array(width * height).fill(-1);
+    this.terrain = createTerrain(config);
+    if (config.map === 'obstacles') {
+      this.fields = [new Int32Array(width * height), new Int32Array(width * height)];
+      this.navigationQueue = new Int32Array(width * height);
+    }
     this.proposals = new Int32Array(population).fill(-1);
     this.winners = new Int32Array(width * height).fill(-1);
     this.priorities = new Uint32Array(population);
@@ -74,6 +86,7 @@ export class Simulation {
     this.randomState = seed || 0x6d2b79f5;
     this.targets = [{ x: Math.floor(width / 4), y: Math.floor(height / 2) },
       { x: width - 1 - Math.floor(width / 4), y: Math.floor(height / 2) }];
+    this.targets = this.targets.map(point => this.resolveTarget(point)) as [Point, Point];
     this.counts = [0, 0];
     if (snapshot) {
       this.restore(snapshot);
@@ -88,17 +101,40 @@ export class Simulation {
         const blockHeight = Math.ceil(count / blockWidth);
         const startX = Math.floor((halfWidth - blockWidth) / 2);
         const startY = Math.floor((height - blockHeight) / 2);
-        for (let offset = 0; offset < count; offset++) {
-          const x = startX + offset % blockWidth;
-          const y = startY + Math.floor(offset / blockWidth);
+        const place = (x: number, y: number) => {
           const cell = y * width + (player === 0 ? x : width - 1 - x);
-          const id = start + offset;
+          if (this.terrain[cell] || this.occupancy[cell] !== -1) return;
+          const id = start + this.counts[player]++;
           this.positions[id] = cell;
           this.occupancy[cell] = id;
           this.health[id] = this.maxHealth;
-          this.counts[player]++;
+        };
+        for (let offset = 0; offset < count; offset++) {
+          place(startX + offset % blockWidth, startY + Math.floor(offset / blockWidth));
         }
+        // Preserve the usual centered spawn, filling any blocked slots symmetrically in the free half.
+        for (let y = 0; y < height && this.counts[player] < count; y++) {
+          for (let x = 0; x < halfWidth && this.counts[player] < count; x++) place(x, y);
+        }
+        if (this.counts[player] !== count) throw new Error('Too many particles for this map');
       }
+    }
+    this.refreshField(0);
+    this.refreshField(1);
+  }
+
+  resolveTarget(point: Point): Point {
+    return nearestWalkable(this.terrain, this.config.width, this.config.height, point);
+  }
+
+  canAttackFrom(x: number, y: number, nx: number, ny: number): boolean {
+    return this.config.map === 'empty' || clearLine(this.terrain, this.config.width, x, y, nx, ny);
+  }
+
+  private refreshField(player: PlayerId): void {
+    if (this.fields && this.navigationQueue) {
+      buildDistanceField(this.terrain, this.config.width, this.config.height, this.targets[player],
+        this.fields[player], this.navigationQueue);
     }
   }
 
@@ -113,7 +149,13 @@ export class Simulation {
       validatePoint(command, this.config);
       seen[command.playerId] = true;
     }
-    for (const command of commands) this.targets[command.playerId] = { x: command.x, y: command.y };
+    for (const command of commands) {
+      const target = this.resolveTarget(command);
+      const previous = this.targets[command.playerId];
+      if (target.x === previous.x && target.y === previous.y) continue;
+      this.targets[command.playerId] = target;
+      this.refreshField(command.playerId);
+    }
     this.randomState = nextRandom(this.randomState);
     this.move(this.randomState);
     this.combat(this.randomState);
@@ -128,23 +170,32 @@ export class Simulation {
       proposals[id] = -1;
       if (cell === -1) continue;
       const x = cell % width, y = Math.floor(cell / width);
-      const target = this.targets[this.playerOf(id)];
-      const current = distance(x, y, target);
-      if (current === 0) continue;
+      const player = this.playerOf(id);
+      const target = this.targets[player];
+      const field = this.fields?.[player];
+      const current = field ? field[cell] : distance(x, y, target);
+      if (current <= 0) continue;
       const priority = mix32(salt ^ id);
       priorities[id] = priority;
-      const allowance = lateral === 2 ? Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) : lateral;
-      let best = -1, bestScore = current + allowance + 1;
+      const allowance = field ? (lateral === 2 ? 1 : 0)
+        : lateral === 2 ? Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) : lateral;
+      let best = -1, bestScore = current + allowance + 1, bestTie = Number.MAX_SAFE_INTEGER;
       const offset = priority % neighbors;
       for (let j = 0; j < neighbors; j++) {
         const d = (offset + j) % neighbors;
         const nx = x + DX[d], ny = y + DY[d];
         if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
         const next = ny * width + nx;
-        if (occupancy[next] !== -1) continue;
-        const score = distance(nx, ny, target);
-        // Wide side steps allow bounded tangential detours only when there is no better free step.
-        if (score >= bestScore || (lateral === 0 && score >= current)) continue;
+        if (occupancy[next] !== -1 || this.terrain[next]) continue;
+        // A diagonal must have free terrain on both wings.
+        if (field && d >= 4 && (this.terrain[y * width + nx] || this.terrain[ny * width + x])) continue;
+        const score = field ? field[next] : distance(nx, ny, target);
+        if (score < 0 || (lateral === 0 && score >= current)) continue;
+        if (field) {
+          const tie = distance(nx, ny, target);
+          if (score >= current + allowance + 1 || score > bestScore || (score === bestScore && tie >= bestTie)) continue;
+          bestTie = tie;
+        } else if (score >= bestScore) continue;
         best = next;
         bestScore = score;
       }
@@ -188,7 +239,7 @@ export class Simulation {
         const nx = x + d.dx, ny = y + d.dy;
         if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
         const other = occupancy[ny * width + nx];
-        if (other === -1 || this.playerOf(other) === player) continue;
+        if (other === -1 || this.playerOf(other) === player || !this.canAttackFrom(x, y, nx, ny)) continue;
         const weight = directional ? attackWeight(target.x - x, target.y - y, d.dx, d.dy) : healthScale;
         const score = distance(nx, ny, target);
         if (weight > bestWeight || (weight === bestWeight &&
@@ -219,15 +270,16 @@ export class Simulation {
   }
 
   snapshot(): Snapshot {
-    const { attackRange, directional, ...legacyConfig } = this.config;
-    const config = this.engineVersion === 1 ? legacyConfig : { ...this.config };
-    return { version: this.engineVersion === 1 ? 1 : SNAPSHOT_VERSION, engineVersion: this.engineVersion, config,
+    const { map, ...versionTwoConfig } = this.config;
+    const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
+    const config = this.engineVersion === 1 ? legacyConfig : this.engineVersion === 2 ? versionTwoConfig : { ...this.config };
+    return { version: this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, engineVersion: this.engineVersion, config,
       tick: this.tick, randomState: this.randomState, targets: this.targets.map(p => ({ ...p })) as [Point, Point],
       positions: Array.from(this.positions), health: Array.from(this.health) };
   }
 
   static fromSnapshot(snapshot: Snapshot): Simulation {
-    if ((snapshot.engineVersion !== 1 && snapshot.engineVersion !== ENGINE_VERSION) ||
+    if (![1, 2, ENGINE_VERSION].includes(snapshot.engineVersion) ||
       snapshot.version !== snapshot.engineVersion) throw new Error('Unsupported snapshot version');
     return new Simulation(snapshot.config, snapshot);
   }
@@ -239,12 +291,16 @@ export class Simulation {
         snapshot.targets.length !== 2) throw new Error('Invalid snapshot lengths');
     this.tick = snapshot.tick;
     this.randomState = snapshot.randomState;
-    snapshot.targets.forEach((point, player) => { validatePoint(point, this.config); this.targets[player] = { ...point }; });
+    snapshot.targets.forEach((point, player) => {
+      validatePoint(point, this.config);
+      if (this.terrain[point.y * this.config.width + point.x]) throw new Error('Snapshot target is inside a wall');
+      this.targets[player] = { ...point };
+    });
     for (let id = 0; id < this.positions.length; id++) {
       const cell = snapshot.positions[id], health = snapshot.health[id];
       integer(cell, -1, this.occupancy.length - 1, 'position');
       integer(health, 0, this.maxHealth, 'particle health');
-      if ((cell === -1) !== (health === 0) || (cell !== -1 && this.occupancy[cell] !== -1)) throw new Error('Invalid particle occupancy');
+      if ((cell === -1) !== (health === 0) || (cell !== -1 && (this.occupancy[cell] !== -1 || this.terrain[cell]))) throw new Error('Invalid particle occupancy');
       this.positions[id] = cell;
       this.health[id] = health;
       if (cell !== -1) { this.occupancy[cell] = id; this.counts[this.playerOf(id)]++; }
@@ -258,7 +314,8 @@ export class Simulation {
     };
     const c = this.config;
     const ruleFields = this.engineVersion === 1 ? [] : [c.attackRange, Number(c.directional)];
-    for (const value of [this.engineVersion, this.engineVersion === 1 ? 1 : SNAPSHOT_VERSION, c.width, c.height, c.population, c.seed, c.neighbors,
+    if (this.engineVersion >= 3) ruleFields.push(Number(c.map === 'obstacles'));
+    for (const value of [this.engineVersion, this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, c.width, c.height, c.population, c.seed, c.neighbors,
       c.lateral, c.health, c.damage, c.regeneration, ...ruleFields, this.tick, this.randomState,
       this.targets[0].x, this.targets[0].y, this.targets[1].x, this.targets[1].y]) word(value);
     for (let id = 0; id < this.positions.length; id++) { word(this.positions[id]); word(this.health[id]); }

@@ -33,6 +33,8 @@ For a phone on the same local network, run `pnpm dev --host 0.0.0.0`, open the n
 
 Version 0.4 adds the **Three gates** map. Select it in Battle setup and reset. Symmetric obstacles block movement and attacks; the swarms navigate around the walls. Empty arena remains the default. Older replays remain supported.
 
+Version 0.5 adds optional **Control points** on both maps, with configurable capture ticks, production per 60 logical ticks and a separate global population cap. Three gates and control points are selected by default. The other modes remain available in Battle setup.
+
 ## Deployment
 
 In the repository's settings, open **Pages**, set the publishing source to **GitHub Actions**, and allow the default branch to deploy to the `github-pages` environment. The workflow tests and builds the site on pushes to `main`; it can also be started manually. Pull requests run the separate validation workflow.

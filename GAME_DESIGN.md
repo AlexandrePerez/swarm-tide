@@ -12,10 +12,10 @@
 
 - Health, damage, regeneration, movement neighborhood and progression rules are tunable. The first sandbox lets particles attack locally, with simultaneous health changes.
 - Experiments in v0.2 independently vary attack reach, target-relative directional damage and lateral movement around congestion. Each fighter retains a single attack budget and no army-wide bonus. Compare perceived concave strength, retreat viability and performance.
-- Capture may require sustained presence, defeating defenders, or both. Explore territory-dependent population limits, production rates, capture timing and comeback opportunities. Measure snowballing.
+- The first capture experiment uses three neutral points, sustained local presence, frozen progress while contested, persistent ownership and production paused by enemy presence. Capture time, production and a global population cap are configurable. Explore comeback opportunities and measure snowballing.
 - Short matches of roughly 3–5 minutes are a hypothesis. Explore multiple victory conditions and evaluate optional local multiplayer later.
 - Organic luminous particles are a possible future art direction.
 
 ## Prototype scope
 
-Two swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Strategic points, production, map editing, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.
+Two swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Map editing, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.

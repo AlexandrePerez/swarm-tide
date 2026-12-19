@@ -20,10 +20,11 @@ export function benchmarkSimulation(population: number, damage = 1): Simulation 
   return new Simulation({ ...presetConfig(population), seed: 314159, damage });
 }
 
-export function fingerprint(version: 1 | 2 | 3 = 3, map: 'empty' | 'obstacles' = 'empty'): string {
-  const baseline = benchmarkSimulation(5000);
+export function fingerprint(version: 1 | 2 | 3 | 4 = 4, map: 'empty' | 'obstacles' = 'empty', controlPoints = false): string {
+  const baseline = new Simulation({ ...benchmarkSimulation(5000).config, map: version >= 3 ? map : 'empty' });
   const initial = baseline.snapshot();
-  const { map: ignoredMap, ...versionTwoConfig } = baseline.config;
+  const { controlPoints: ignoredControl, populationCap, captureTicks, productionRate, ...versionThreeConfig } = baseline.config;
+  const { map: ignoredMap, ...versionTwoConfig } = versionThreeConfig;
   const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
   const sim = version === 1
     ? Simulation.fromSnapshot({ ...initial, version: 1, engineVersion: 1, config: legacyConfig,
@@ -31,7 +32,10 @@ export function fingerprint(version: 1 | 2 | 3 = 3, map: 'empty' | 'obstacles' =
     : version === 2
       ? Simulation.fromSnapshot({ ...initial, version: 2, engineVersion: 2,
         config: { ...versionTwoConfig, attackRange: 2, directional: true, lateral: 2 } })
-      : new Simulation({ ...baseline.config, map, attackRange: 2, directional: true, lateral: 2 });
+      : version === 3
+        ? Simulation.fromSnapshot({ ...initial, version: 3, engineVersion: 3,
+          config: { ...versionThreeConfig, attackRange: 2, directional: true, lateral: 2 } })
+        : new Simulation({ ...baseline.config, map, controlPoints, populationCap: 7000, attackRange: 2, directional: true, lateral: 2 });
   for (let t = 0; t < 720; t++) sim.step(commandsForTick(sim));
   return sim.hash();
 }

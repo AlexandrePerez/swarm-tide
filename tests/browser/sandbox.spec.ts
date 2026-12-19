@@ -6,13 +6,14 @@ test('engine produces the same hash as Node', async ({ page }) => {
   const expectedLegacy = fingerprint(1);
   const expectedVersionTwo = fingerprint(2);
   const expectedObstacles = fingerprint(3, 'obstacles');
+  const expectedControl = fingerprint(4, 'obstacles', true);
   await page.goto('/tests/browser/harness.html');
   const actual = await page.evaluate(async () => {
     const url = '/scripts/scenario.ts';
     const scenario = await import(url);
-    return [scenario.fingerprint(), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles')];
+    return [scenario.fingerprint(), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true)];
   });
-  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles]);
+  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl]);
 });
 
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
@@ -37,6 +38,8 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#lateral')).toHaveValue('2');
   await page.locator('#population').selectOption('1000');
   await page.locator('#map-select').selectOption('obstacles');
+  await page.locator('#control-mode').selectOption('1');
+  await page.locator('#population-cap').fill('1400');
   await page.locator('#attack-range').selectOption('3');
   await page.locator('#directional').selectOption('1');
   await page.locator('#lateral').selectOption('2');
@@ -53,6 +56,8 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#replay-message')).toContainText('Imported replay');
   await expect(page.locator('#attack-range')).toHaveValue('3');
   await expect(page.locator('#map-select')).toHaveValue('obstacles');
+  await expect(page.locator('#control-mode')).toHaveValue('1');
+  await expect(page.locator('#population-cap')).toHaveValue('1400');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');
   await page.locator('#verify').click();

@@ -177,7 +177,10 @@ export class TacticalBot {
         this.flankUntil = sim.tick + 72;
         this.side = undefined;
       }
-      if (this.mode === 'flank') {
+      const objective = !contact && !close ? this.controlObjective(sim, own.center) : undefined;
+      if (objective) {
+        target = objective;
+      } else if (this.mode === 'flank') {
         const headingX = sim.targets[enemy].x - rival.center.x;
         const headingY = sim.targets[enemy].y - rival.center.y;
         const flankX = headingX || headingY ? -headingY : -dy;
@@ -192,6 +195,18 @@ export class TacticalBot {
     const current = sim.targets[this.player];
     if (current.x === target.x && current.y === target.y) return;
     return { tick: sim.tick, playerId: this.player, ...target };
+  }
+
+  private controlObjective(sim: Simulation, origin: Point): Point | undefined {
+    const enemy = (1 - this.player) as PlayerId;
+    let best: Point | undefined, bestScore = Number.MAX_SAFE_INTEGER;
+    for (const point of sim.controlPoints) {
+      if (point.owner === this.player && point.presence[enemy] === 0) continue;
+      if (point.challenger === this.player && point.presence[enemy] === 0) return { x: point.x, y: point.y };
+      const score = squaredDistance(point, origin);
+      if (score < bestScore) { best = { x: point.x, y: point.y }; bestScore = score; }
+    }
+    return best;
   }
 
   private chooseSide(center: Point, dx: number, dy: number, distance: number, origin: Point,

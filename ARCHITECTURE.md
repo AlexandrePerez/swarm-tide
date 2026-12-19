@@ -15,6 +15,10 @@ The simulation runs without a browser. Given the same engine version, map, initi
 
 Version 1 uses squared Euclidean distance, four- or eight-neighbor movement, one optional squared-distance unit of lateral allowance, and four-neighbor attacks. An attacker chooses the adjacent opponent closest to its own target. Damage from different attackers accumulates, and damage-free survivors can regenerate. Direction ties use the seeded iteration rotation. Equal movement priorities fall back to the lower particle ID. No swaps or moves into cells vacated during that tick are permitted.
 
+Version 2 preserves the phase ordering and adds independent experimental rules. Attacks search a discrete Euclidean radius of 1, 2 or 3 cells, including intervening occupied cells. Each attacker chooses one reachable enemy, preferring higher directional damage, shorter reach, then proximity to its own target. A seeded rotation resolves remaining ties. The optional target-relative directional rule grants full, half or quarter attack damage in the front, side and rear arcs using integer dot/cross products. Health, damage and regeneration are represented internally in quarter-health units with bounded 32-bit storage. Wide side steps allow a maximum increase in squared target distance equal to the largest axis distance; closer available cells always take precedence.
+
+Snapshots and replays are emitted as version 2 for new games. Version 1 snapshots/replays continue to use original movement, health units, attack ordering and canonical hash fields. Engaged attacker counts and damage removed from enemy health are last-tick diagnostics, excluded from serialized authoritative state. The browser aggregates actual damage per real second.
+
 Tick scheduling, rate and speed are presentation-layer choices. The engine executes exactly one logical tick per step; it never consults a clock. The browser caps per-frame catch-up work to avoid long input stalls. Under load it may advance fewer ticks per real second. Replay uses recorded ticks rather than the browser scheduler.
 
 ## Performance and experiments

@@ -15,7 +15,8 @@ export class Renderer {
   }
 
   render(sim: Simulation): void {
-    const { width, height, health: maxHealth } = sim.config;
+    const { width, height } = sim.config;
+    const maxHealth = sim.maxHealth;
     if (!this.image || this.image.width !== width || this.image.height !== height) {
       this.pixels.width = width;
       this.pixels.height = height;

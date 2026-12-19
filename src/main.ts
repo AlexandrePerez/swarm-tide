@@ -12,7 +12,7 @@ import { Metrics } from './metrics.ts';
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const value = (id: string) => Number(el<HTMLInputElement>(id).value);
 const canvas = el<HTMLCanvasElement>('map');
-let sim = new Simulation(presetConfig());
+let sim = new Simulation(configFromForm());
 let recorder = new Recorder(sim);
 let playback: Playback | undefined;
 let paused = false;
@@ -27,7 +27,20 @@ const number = (n: number) => n.toLocaleString('en-US');
 
 function configFromForm(): Config {
   return { ...presetConfig(value('population')), seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
-    lateral: value('lateral'), health: value('health'), damage: value('damage'), regeneration: value('regeneration') };
+    lateral: value('lateral'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
+    health: value('health'), damage: value('damage'), regeneration: value('regeneration') };
+}
+function loadFormConfig(config: Readonly<Config>): void {
+  const fields: Record<string, number> = {
+    population: config.population, seed: config.seed, neighbors: config.neighbors, lateral: config.lateral,
+    'attack-range': config.attackRange, directional: Number(config.directional), health: config.health,
+    damage: config.damage, regeneration: config.regeneration,
+  };
+  const population = el<HTMLSelectElement>('population');
+  if (![...population.options].some(option => option.value === String(config.population))) {
+    population.add(new Option(String(config.population), String(config.population)));
+  }
+  for (const [id, setting] of Object.entries(fields)) el<HTMLInputElement | HTMLSelectElement>(id).value = String(setting);
 }
 function setPaused(value: boolean): void {
   paused = value;
@@ -51,6 +64,10 @@ function reset(): void {
 function updateDashboard(): void {
   el('cyan-count').textContent = number(sim.counts[0]);
   el('amber-count').textContent = number(sim.counts[1]);
+  el('cyan-engaged').textContent = `${number(sim.engaged[0])} engaged`;
+  el('amber-engaged').textContent = `${number(sim.engaged[1])} engaged`;
+  el('cyan-dps').textContent = `${number(Math.round(metrics.damagePerSecond[0]))} dmg/s`;
+  el('amber-dps').textContent = `${number(Math.round(metrics.damagePerSecond[1]))} dmg/s`;
   el('balance-fill').style.width = `${100 * sim.counts[0] / (sim.counts[0] + sim.counts[1] || 1)}%`;
   el('tick-count').textContent = `TICK ${number(sim.tick)}`;
   const end = el('end-banner');
@@ -87,7 +104,7 @@ function frame(now: number): void {
       accumulator -= interval;
       const start = performance.now();
       nextTick();
-      metrics.tick(performance.now() - start);
+      metrics.tick(performance.now() - start, sim.damageDealt[0] / sim.healthScale, sim.damageDealt[1] / sim.healthScale);
     }
   }
   renderer.render(sim);
@@ -143,9 +160,11 @@ file.onchange = async () => {
     playback = new Playback(candidate);
     verification++;
     sim = playback.sim;
+    loadFormConfig(sim.config);
+    metrics = new Metrics();
     input.clear();
     setPaused(true);
-    message(`Imported replay • ${candidate.endTick} ticks`);
+    message(`Imported replay • ${candidate.endTick} ticks. Settings copied for a new run.`);
     updateDashboard();
   } catch (error) { message(`Import failed: ${String(error)}`); }
   finally { file.value = ''; }
@@ -155,6 +174,7 @@ el('replay').onclick = () => {
     playback = new Playback(currentReplay());
     verification++;
     sim = playback.sim;
+    metrics = new Metrics();
     input.clear();
     setPaused(playback.done);
     if (playback.done) message(playback.verify() ? 'Replay matched.' : 'Replay hash mismatch.');

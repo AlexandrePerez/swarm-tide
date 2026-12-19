@@ -4,7 +4,7 @@
 
 Run `pnpm bench` for the headless engine and `pnpm bench:browser` for the browser benchmark after installing Playwright browsers. All scenarios use seed 314159, eight-neighbor movement and the population-specific map preset. Fixed tick-indexed waypoints bring the swarms into contact.
 
-## Measured baseline — 2026-12-19
+## Measured version-one baseline — 2026-12-19
 
 Environment: AMD Ryzen 7 2700X, Windows 10 x64 build 19045, Node.js 24.22.3, Chromium 151.0.7922.34 (Playwright headless). These are desktop results.
 
@@ -22,6 +22,8 @@ Each row contains two independent runs with 60 warm-up ticks and 240 timed ticks
 | 100,000 | 960×540 | 13.767 | 14.142 | 17.284 | 17.790 | 98,783 |
 
 Process JS heap reported approximately 8.7–10.0 MiB across runs. At the end of the 100k combat run, Node reported 5.80 MiB of ArrayBuffers. This process-level measure can include previous allocations awaiting garbage collection. The engine's typed-array storage is exactly 18 bytes per initial particle plus 8 bytes per map cell, excluding object/runtime overhead.
+
+Version 2 uses 32-bit quarter-health storage, increasing that calculated allocation to 20 bytes per particle. See [Combat experiments](COMBAT_EXPERIMENTS.md) for the version-two measurements.
 
 ### Desktop Chromium with Canvas 2D
 

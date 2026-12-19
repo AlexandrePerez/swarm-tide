@@ -4,7 +4,7 @@ import { presetConfig } from './simulation/types.ts';
 import type { Config, PlayerId } from './simulation/types.ts';
 import { Recorder, Playback } from './replay.ts';
 import type { Replay } from './replay.ts';
-import { scriptedCommand } from './bots.ts';
+import { scriptedCommand, TacticalBot } from './bots.ts';
 import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
@@ -14,6 +14,7 @@ const value = (id: string) => Number(el<HTMLInputElement>(id).value);
 const canvas = el<HTMLCanvasElement>('map');
 let sim = new Simulation(configFromForm());
 let recorder = new Recorder(sim);
+let tacticalBot = new TacticalBot();
 let playback: Playback | undefined;
 let paused = false;
 let accumulator = 0;
@@ -52,6 +53,7 @@ function reset(): void {
   try {
     sim = new Simulation(configFromForm());
     recorder = new Recorder(sim);
+    tacticalBot = new TacticalBot();
     playback = undefined;
     metrics = new Metrics();
     verification++;
@@ -61,14 +63,24 @@ function reset(): void {
     updateDashboard();
   } catch (error) { message(String(error)); }
 }
+function updateComparison(id: string, label: string, cyan: number, amber: number): void {
+  const total = cyan + amber;
+  const fill = el(id);
+  fill.style.width = `${total ? 100 * cyan / total : 0}%`;
+  const bar = fill.parentElement!;
+  bar.classList.toggle('empty', total === 0);
+  bar.setAttribute('aria-label', `${label}: Cyan ${number(Math.round(cyan))}, Amber ${number(Math.round(amber))}`);
+}
 function updateDashboard(): void {
   el('cyan-count').textContent = number(sim.counts[0]);
   el('amber-count').textContent = number(sim.counts[1]);
-  el('cyan-engaged').textContent = `${number(sim.engaged[0])} engaged`;
-  el('amber-engaged').textContent = `${number(sim.engaged[1])} engaged`;
-  el('cyan-dps').textContent = `${number(Math.round(metrics.damagePerSecond[0]))} dmg/s`;
-  el('amber-dps').textContent = `${number(Math.round(metrics.damagePerSecond[1]))} dmg/s`;
-  el('balance-fill').style.width = `${100 * sim.counts[0] / (sim.counts[0] + sim.counts[1] || 1)}%`;
+  el('cyan-engaged').textContent = number(sim.engaged[0]);
+  el('amber-engaged').textContent = number(sim.engaged[1]);
+  el('cyan-dps').textContent = number(Math.round(metrics.damagePerSecond[0]));
+  el('amber-dps').textContent = number(Math.round(metrics.damagePerSecond[1]));
+  updateComparison('balance-fill', 'Population', ...sim.counts);
+  updateComparison('contacts-fill', 'Contacts', ...sim.engaged);
+  updateComparison('damage-fill', 'Damage per second', ...metrics.damagePerSecond);
   el('tick-count').textContent = `TICK ${number(sim.tick)}`;
   const end = el('end-banner');
   end.hidden = sim.counts[0] > 0 && sim.counts[1] > 0;
@@ -86,8 +98,9 @@ function nextTick(): void {
   }
   const { commands, delay } = input.consume(sim.tick);
   if (delay !== undefined) metrics.inputDelay = delay;
-  if (el<HTMLSelectElement>('opponent').value === 'script') {
-    const bot = scriptedCommand(sim.tick, sim.config);
+  const opponentMode = el<HTMLSelectElement>('opponent').value;
+  if (opponentMode !== 'manual') {
+    const bot = opponentMode === 'tactical' ? tacticalBot.command(sim) : scriptedCommand(sim.tick, sim.config);
     if (bot && !commands.some(command => command.playerId === 1)) commands.push(bot);
   }
   sim.step(commands);
@@ -137,8 +150,9 @@ el('apply').onclick = reset;
 const opponent = el<HTMLSelectElement>('opponent');
 function syncOpponent(): void {
   const control = el<HTMLSelectElement>('controlled-player');
-  if (opponent.value === 'script') control.value = '0';
-  control.disabled = opponent.value === 'script';
+  if (opponent.value !== 'manual') control.value = '0';
+  control.disabled = opponent.value !== 'manual';
+  tacticalBot = new TacticalBot();
   input.clear();
 }
 opponent.onchange = syncOpponent;

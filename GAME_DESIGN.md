@@ -18,4 +18,4 @@
 
 ## Prototype scope
 
-Two swarms, collision, local combat, configurable rules, scripted or manual opponent, performance diagnostics and replays. Strategic points, production, advanced terrain, full AI, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.
+Two swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Strategic points, production, advanced terrain, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.

@@ -19,6 +19,8 @@ Version 2 preserves the phase ordering and adds independent experimental rules. 
 
 Snapshots and replays are emitted as version 2 for new games. Version 1 snapshots/replays continue to use original movement, health units, attack ordering and canonical hash fields. Engaged attacker counts and damage removed from enemy health are last-tick diagnostics, excluded from serialized authoritative state. The browser aggregates actual damage per real second.
 
+The v0.3 tactical opponent is outside the authoritative engine. Every eight logical ticks it evaluates the visible swarm geometry, local contact directions and recent actual damage exchanges. Its only output is a regular target command. Its internal decision state is discarded when starting a new game; replays use recorded commands and retain engine version 2. Sampling is deterministic and bounded to avoid full simulation lookahead on mobile.
+
 Tick scheduling, rate and speed are presentation-layer choices. The engine executes exactly one logical tick per step; it never consults a clock. The browser caps per-frame catch-up work to avoid long input stalls. Under load it may advance fewer ticks per real second. Replay uses recorded ticks rather than the browser scheduler.
 
 ## Performance and experiments

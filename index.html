@@ -9,11 +9,18 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Combat sandbox v0.2</p></div></div>
-        <div class="scoreboard" aria-label="Swarm populations">
-          <div class="team cyan"><span>CYAN</span><strong id="cyan-count">0</strong><small id="cyan-engaged">0 engaged</small><small id="cyan-dps">0 dmg/s</small></div>
-          <div class="balance"><div id="balance-fill"></div></div>
-          <div class="team amber"><span>AMBER</span><strong id="amber-count">0</strong><small id="amber-engaged">0 engaged</small><small id="amber-dps">0 dmg/s</small></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Tactical sandbox v0.3</p></div></div>
+        <div class="scoreboard" aria-label="Swarm comparison">
+          <span class="team-heading cyan">CYAN</span><span></span><span class="team-heading amber">AMBER</span>
+          <strong class="population cyan" id="cyan-count">0</strong>
+          <div class="balance" role="img" aria-label="Population"><div class="balance-fill" id="balance-fill"></div><span>Population</span></div>
+          <strong class="population amber" id="amber-count">0</strong>
+          <strong class="combat-number cyan" id="cyan-engaged">0</strong>
+          <div class="balance empty" role="img" aria-label="Contacts"><div class="balance-fill" id="contacts-fill"></div><span>Contacts</span></div>
+          <strong class="combat-number amber" id="amber-engaged">0</strong>
+          <strong class="combat-number cyan" id="cyan-dps">0</strong>
+          <div class="balance empty" role="img" aria-label="Damage per second"><div class="balance-fill" id="damage-fill"></div><span>Damage/s</span></div>
+          <strong class="combat-number amber" id="amber-dps">0</strong>
         </div>
         <div class="actions">
           <button id="pause" class="primary" type="button">Pause</button>
@@ -35,15 +42,15 @@
             <h3>Battle setup</h3>
             <label>Population<select id="population"><option>1000</option><option>5000</option><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
             <label>Random seed<input id="seed" type="number" min="0" max="4294967295" value="1" step="1" /></label>
-            <label>Opponent<select id="opponent"><option value="script">Scripted</option><option value="manual">Manual control</option></select></label>
+            <label>Opponent<select id="opponent"><option value="tactical" selected>Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>
             <label>Control<select id="controlled-player"><option value="0">Cyan swarm</option><option value="1">Amber swarm</option></select></label>
           </section>
           <section>
             <h3>Movement &amp; combat</h3>
             <label>Directions<select id="neighbors"><option value="8" selected>8-way</option><option value="4">4-way</option></select></label>
-            <label>Side steps<select id="lateral"><option value="0">Strict progress</option><option value="1">Allow lateral</option><option value="2">Wide detours</option></select></label>
+            <label>Side steps<select id="lateral"><option value="0">Strict progress</option><option value="1">Allow lateral</option><option value="2" selected>Wide detours</option></select></label>
             <label>Attack range<select id="attack-range"><option value="1">1 cell</option><option value="2" selected>2 cells</option><option value="3">3 cells</option></select></label>
-            <label>Directional combat<select id="directional"><option value="0" selected>Off</option><option value="1">On</option></select></label>
+            <label>Directional combat<select id="directional"><option value="0">Off</option><option value="1" selected>On</option></select></label>
             <label>Health<input id="health" type="number" min="1" max="65535" value="20" step="1" /></label>
             <label>Damage<input id="damage" type="number" min="0" max="65535" value="1" step="1" /></label>
             <label>Regeneration<input id="regeneration" type="number" min="0" max="65535" value="1" step="1" /></label>

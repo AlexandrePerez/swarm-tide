@@ -9,9 +9,13 @@ The simulation runs without a browser. Given the same engine version, map, initi
 - TypeScript engine with dense typed arrays, stable particle IDs and a rectangular occupancy grid. One particle per cell.
 - Use exact integer distance on the empty map. Investigate shared distance/flow fields with impassable terrain later.
 - Apply commands, propose moves against beginning-of-tick occupancy, resolve contested cells, commit accepted moves, accumulate local attacks, apply damage and regeneration, then destroy defeated particles. Movement and combat resolve in separate phases.
-- Use bounded integer values, explicit iteration order and a seeded xorshift32 generator. Seed zero maps to a specified nonzero generator state. Rotate directional preferences and arbitrate contested destinations with deterministic priorities.
+- Use bounded integer values, explicit iteration order and a seeded xorshift32 generator. Seed zero maps to 0x6d2b79f5. Rotate directional preferences and arbitrate contested destinations with deterministic priorities. Each movement destination is empty at tick start; failed proposals wait until the next tick.
 - Keep state and configuration versioned. Reconstruct occupancy and scratch buffers from validated snapshots. Hash canonical integer fields in a fixed order with FNV-1a using little-endian bytes. The hash is a diagnostic checksum and replay tests also compare complete snapshots.
 - Humans, scripts, future bots, network players and replays use the same target-command interface. Rendering, input, bots, benchmarking and replay are separate modules.
+
+Version 1 uses squared Euclidean distance, four- or eight-neighbor movement, one optional squared-distance unit of lateral allowance, and four-neighbor attacks. An attacker chooses the adjacent opponent closest to its own target. Damage from different attackers accumulates, and damage-free survivors can regenerate. Direction ties use the seeded iteration rotation. Equal movement priorities fall back to the lower particle ID. No swaps or moves into cells vacated during that tick are permitted.
+
+Tick scheduling, rate and speed are presentation-layer choices. The engine executes exactly one logical tick per step; it never consults a clock. The browser caps per-frame catch-up work to avoid long input stalls. Under load it may advance fewer ticks per real second. Replay uses recorded ticks rather than the browser scheduler.
 
 ## Performance and experiments
 

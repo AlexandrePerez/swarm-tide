@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Simulation } from '../src/simulation/engine.ts';
+import { Simulation, attackWeight } from '../src/simulation/engine.ts';
 import { presetConfig } from '../src/simulation/types.ts';
 import type { Config, Point } from '../src/simulation/types.ts';
 import { Recorder, Playback, verifyReplay } from '../src/replay.ts';
@@ -34,7 +34,10 @@ function invariants(sim: Simulation) {
 
 describe('deterministic simulation', () => {
   it('preserves the version-one reference fingerprint', () => {
-    expect(fingerprint()).toBe('e8d2080f');
+    expect(fingerprint(1)).toBe('e8d2080f');
+  });
+  it('preserves the version-two experimental reference fingerprint', () => {
+    expect(fingerprint()).toBe('cc193de7');
   });
   it('moves towards the target and respects boundaries with four and eight neighbors', () => {
     for (const neighbors of [4, 8] as const) {
@@ -77,12 +80,14 @@ describe('deterministic simulation', () => {
       { neighbors: 4, damage: 2, health: 6, regeneration: 1 });
     const snapshot = sim.snapshot();
     snapshot.targets = [{ x: 1, y: 1 }, { x: 1, y: 1 }];
-    snapshot.health[3] = 3;
+    snapshot.health[3] = 3 * sim.healthScale;
     // The surrounded defender targets its own cell, so both adjacent attackers can hit it.
     const battle = Simulation.fromSnapshot(snapshot);
     battle.step();
-    expect(battle.health[2]).toBe(2);
-    expect(battle.health[3]).toBe(4);
+    expect(battle.health[2]).toBe(2 * sim.healthScale);
+    expect(battle.health[3]).toBe(4 * sim.healthScale);
+    expect(battle.engaged).toEqual([2, 1]);
+    expect(battle.damageDealt).toEqual([16, 8]);
     invariants(battle);
   });
 
@@ -133,5 +138,64 @@ describe('deterministic simulation', () => {
     bad.positions[1] = bad.positions[0];
     expect(() => Simulation.fromSnapshot(bad)).toThrow();
     expect(() => Simulation.fromSnapshot({ ...sim.snapshot(), engineVersion: 999 })).toThrow();
+  });
+
+  it('only attacks within the selected Euclidean radius and counts each fighter once', () => {
+    const targets: [Point, Point] = [{ x: 1, y: 2 }, { x: 3, y: 2 }];
+    const close = fixture([15, 17], targets, { attackRange: 1, damage: 1 });
+    const reach = fixture([15, 17], targets, { attackRange: 2, damage: 1 });
+    close.step();
+    reach.step();
+    expect(close.engaged).toEqual([0, 0]);
+    expect(reach.engaged).toEqual([1, 1]);
+    expect(reach.damageDealt).toEqual([4, 4]);
+    expect([...reach.health]).toEqual([reach.maxHealth - 4, reach.maxHealth - 4]);
+  });
+
+  it('applies local directional attack strength without fractional simulation arithmetic', () => {
+    expect([attackWeight(5, 0, 1, 0), attackWeight(5, 0, 0, 1), attackWeight(5, 0, -1, 0)]).toEqual([4, 2, 1]);
+    expect(attackWeight(0, 0, 1, 0)).toBe(4);
+    const battle = fixture([15, 16], [{ x: 6, y: 2 }, { x: 6, y: 2 }],
+      { neighbors: 4, attackRange: 2, directional: true, damage: 1, health: 20 });
+    battle.step();
+    expect([...battle.positions]).toEqual([15, 17]);
+    expect([...battle.health]).toEqual([79, 76]);
+    expect(battle.damageDealt).toEqual([4, 1]);
+  });
+
+  it('allows wide lateral detours around blocked forward cells without introducing collisions', () => {
+    const targets: [Point, Point] = [{ x: 6, y: 3 }, { x: 6, y: 4 }];
+    const strict = fixture([16, 17, 23, 34], targets, { neighbors: 4, lateral: 1 });
+    const wide = fixture([16, 17, 23, 34], targets, { neighbors: 4, lateral: 2 });
+    strict.step();
+    wide.step();
+    expect(strict.positions[0]).toBe(16);
+    expect(wide.positions[0]).toBe(9);
+    invariants(wide);
+  });
+
+  it('restores version-two experimental rules and keeps version-one replay compatibility', () => {
+    const sim = new Simulation({ ...presetConfig(1000), attackRange: 3, directional: true, lateral: 2 });
+    const recorder = new Recorder(sim);
+    for (let t = 0; t < 180; t++) {
+      const bot = scriptedCommand(t, sim.config);
+      const commands = bot ? [bot] : [];
+      sim.step(commands); recorder.record(commands);
+    }
+    const replay = recorder.finish(sim);
+    expect(replay.version).toBe(2);
+    expect(verifyReplay(replay)).toBe(true);
+    const restored = Simulation.fromSnapshot(sim.snapshot());
+    expect(restored.snapshot()).toEqual(sim.snapshot());
+    const initial = new Simulation(presetConfig(1000)).snapshot();
+    const { attackRange, directional, ...legacyConfig } = initial.config as Config;
+    const legacy = Simulation.fromSnapshot({ ...initial, version: 1, engineVersion: 1, config: legacyConfig,
+      health: initial.health.map(health => health / 4) });
+    const oldRecorder = new Recorder(legacy);
+    for (let i = 0; i < 10; i++) legacy.step();
+    const oldReplay = oldRecorder.finish(legacy);
+    expect(oldReplay.version).toBe(1);
+    expect(oldReplay.initial.config).not.toHaveProperty('attackRange');
+    expect(verifyReplay(oldReplay)).toBe(true);
   });
 });

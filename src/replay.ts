@@ -2,7 +2,7 @@ import { Simulation } from './simulation/engine.ts';
 import { ENGINE_VERSION, integer, validatePoint } from './simulation/types.ts';
 import type { Snapshot, TargetCommand } from './simulation/types.ts';
 
-export const REPLAY_VERSION = 1;
+export const REPLAY_VERSION = 2;
 export interface Replay {
   version: number;
   engineVersion: number;
@@ -23,7 +23,8 @@ export class Recorder {
   }
 
   finish(sim: Simulation): Replay {
-    return { version: REPLAY_VERSION, engineVersion: ENGINE_VERSION, initial: structuredClone(this.initial),
+    if (sim.engineVersion !== this.initial.engineVersion) throw new Error('Recorder engine version changed');
+    return { version: sim.engineVersion === 1 ? 1 : REPLAY_VERSION, engineVersion: sim.engineVersion, initial: structuredClone(this.initial),
       commands: this.commands.map(command => ({ ...command })), endTick: sim.tick, expectedHash: sim.hash() };
   }
 }
@@ -34,7 +35,9 @@ export class Playback {
   private index = 0;
 
   constructor(replay: Replay) {
-    if (replay.version !== REPLAY_VERSION || replay.engineVersion !== ENGINE_VERSION) throw new Error('Unsupported replay version');
+    const supported = (replay.version === 1 && replay.engineVersion === 1) ||
+      (replay.version === REPLAY_VERSION && replay.engineVersion === ENGINE_VERSION);
+    if (!supported || replay.initial.engineVersion !== replay.engineVersion) throw new Error('Unsupported replay version');
     this.sim = Simulation.fromSnapshot(replay.initial);
     integer(replay.endTick, this.sim.tick, 0xffffffff, 'end tick');
     if (!/^[0-9a-f]{8}$/.test(replay.expectedHash) || !Array.isArray(replay.commands)) throw new Error('Invalid replay');

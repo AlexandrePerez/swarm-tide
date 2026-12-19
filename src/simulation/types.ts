@@ -1,5 +1,5 @@
-export const ENGINE_VERSION = 1;
-export const SNAPSHOT_VERSION = 1;
+export const ENGINE_VERSION = 2;
+export const SNAPSHOT_VERSION = 2;
 export const MAX_POPULATION = 100_000;
 
 export type PlayerId = 0 | 1;
@@ -11,15 +11,18 @@ export interface Config {
   seed: number;
   neighbors: 4 | 8;
   lateral: number;
+  attackRange: 1 | 2 | 3;
+  directional: boolean;
   health: number;
   damage: number;
   regeneration: number;
 }
+export type LegacyConfig = Omit<Config, 'attackRange' | 'directional'>;
 export interface TargetCommand extends Point { tick: number; playerId: PlayerId }
 export interface Snapshot {
   version: number;
   engineVersion: number;
-  config: Config;
+  config: Config | LegacyConfig;
   tick: number;
   randomState: number;
   targets: [Point, Point];
@@ -34,7 +37,7 @@ export function presetConfig(population = 5000): Config {
   const index = POPULATIONS.findIndex(value => value >= population);
   const width = WIDTHS[index < 0 ? WIDTHS.length - 1 : index];
   return { width, height: width * 9 / 16, population, seed: 1, neighbors: 8,
-    lateral: 0, health: 12, damage: 1, regeneration: 0 };
+    lateral: 0, attackRange: 1, directional: false, health: 12, damage: 1, regeneration: 0 };
 }
 
 export function integer(value: unknown, min: number, max: number, label: string): asserts value is number {
@@ -49,13 +52,15 @@ export function validateConfig(config: Config): void {
   integer(config.population, 2, Math.min(MAX_POPULATION, 2 * Math.floor(config.width / 2) * config.height), 'population');
   integer(config.seed, 0, 0xffffffff, 'seed');
   if (config.neighbors !== 4 && config.neighbors !== 8) throw new Error('Invalid neighbors');
-  integer(config.lateral, 0, 1, 'lateral allowance');
+  integer(config.lateral, 0, 2, 'lateral allowance');
+  integer(config.attackRange, 1, 3, 'attack range');
+  if (typeof config.directional !== 'boolean') throw new Error('Invalid directional combat flag');
   integer(config.health, 1, 65535, 'health');
   integer(config.damage, 0, 65535, 'damage');
   integer(config.regeneration, 0, 65535, 'regeneration');
 }
 
-export function validatePoint(point: Point, config: Config): void {
+export function validatePoint(point: Point, config: Pick<Config, 'width' | 'height'>): void {
   integer(point.x, 0, config.width - 1, 'target x');
   integer(point.y, 0, config.height - 1, 'target y');
 }

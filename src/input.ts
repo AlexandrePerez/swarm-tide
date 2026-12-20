@@ -1,8 +1,9 @@
+import { PLAYER_IDS } from './simulation/types.ts';
 import type { Config, PlayerId, Point, TargetCommand } from './simulation/types.ts';
 
 export class Input {
-  private pending: [Point | undefined, Point | undefined] = [undefined, undefined];
-  private queuedAt: [number, number] = [0, 0];
+  private pending: (Point | undefined)[] = PLAYER_IDS.map(() => undefined);
+  private queuedAt = PLAYER_IDS.map(() => 0);
   private activePointer: number | undefined;
 
   constructor(canvas: HTMLCanvasElement, config: () => Config, player: () => PlayerId, enabled: () => boolean) {
@@ -37,7 +38,7 @@ export class Input {
   consume(tick: number): { commands: TargetCommand[]; delay: number | undefined } {
     const commands: TargetCommand[] = [];
     let delay: number | undefined;
-    for (const playerId of [0, 1] as const) {
+    for (const playerId of PLAYER_IDS) {
       const point = this.pending[playerId];
       if (!point) continue;
       commands.push({ tick, playerId, ...point });
@@ -47,5 +48,5 @@ export class Input {
     return { commands, delay };
   }
 
-  clear(): void { this.pending = [undefined, undefined]; }
+  clear(): void { this.pending.fill(undefined); }
 }

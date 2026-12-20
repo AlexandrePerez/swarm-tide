@@ -1,4 +1,4 @@
-import type { Config, ControlPointState } from './types.ts';
+import type { Config, ControlPointState, PlayerId } from './types.ts';
 import { integer } from './types.ts';
 
 export interface ControlPoint extends ControlPointState {
@@ -9,18 +9,22 @@ export interface ControlPoint extends ControlPointState {
   radius: number;
   cells: number[];
   threshold: number;
-  presence: [number, number];
+  presence: number[];
 }
 
-/** Three neutral positions, mirrored about the vertical center, accessible on both maps. */
+/** Neutral positions accessible on both maps, mirrored across the battlefield. */
 export function createControlPoints(config: Config, terrain: Uint8Array): ControlPoint[] {
   if (!config.controlPoints) return [];
   const { width, height } = config;
   const leftX = Math.floor(width * 3 / 10);
   const lowerY = Math.floor(height * 82 / 100);
   const radius = Math.max(2, Math.floor(height * 45 / 1000));
-  const centers = [[2 * leftX, 2 * lowerY], [width - 1, 2 * Math.floor(height * 27 / 100)],
-    [2 * (width - 1 - leftX), 2 * lowerY]];
+  const topY = Math.floor(height * 27 / 100);
+  const midX = Math.floor(width * 18 / 100);
+  const centers = config.playerCount === 4
+    ? [[2 * midX, height - 1], [2 * (width - 1 - midX), height - 1],
+      [width - 1, 2 * topY], [width - 1, 2 * (height - 1 - topY)]]
+    : [[2 * leftX, 2 * lowerY], [width - 1, 2 * topY], [2 * (width - 1 - leftX), 2 * lowerY]];
   return centers.map(([centerX2, centerY2]) => {
     const x = Math.floor(centerX2 / 2), y = Math.floor(centerY2 / 2);
     const nearby: Array<{ cell: number; distance: number }> = [];
@@ -34,22 +38,21 @@ export function createControlPoints(config: Config, terrain: Uint8Array): Contro
     const cells = nearby.sort((a, b) => a.distance - b.distance || a.cell - b.cell).map(entry => entry.cell);
     if (!cells.length) throw new Error('Control point has no walkable cells');
     return { x, y, centerX2, centerY2, radius, cells, threshold: Math.max(1, Math.floor(cells.length / 30)),
-      owner: -1, challenger: -1, progress: 0, credit: 0, presence: [0, 0] };
+      owner: -1, challenger: -1, progress: 0, credit: 0, presence: Array(config.playerCount).fill(0) };
   });
 }
 
-export function samplePresence(point: ControlPoint, occupancy: Int32Array, split: number): void {
-  point.presence[0] = point.presence[1] = 0;
+export function samplePresence(point: ControlPoint, occupancy: Int32Array, playerOf: (id: number) => PlayerId): void {
+  point.presence.fill(0);
   for (const cell of point.cells) {
     const id = occupancy[cell];
-    if (id >= 0) point.presence[id < split ? 0 : 1]++;
+    if (id >= 0) point.presence[playerOf(id)]++;
   }
 }
 
 export function advanceCapture(point: ControlPoint, captureTicks: number): void {
-  const [cyan, amber] = point.presence;
-  if (cyan > 0 && amber > 0) return; // Freeze progress during a contest.
-  const contender = cyan >= point.threshold ? 0 : amber >= point.threshold ? 1 : -1;
+  if (point.presence.filter(count => count > 0).length > 1) return; // Freeze progress during a contest.
+  const contender = point.presence.findIndex(count => count >= point.threshold) as -1 | PlayerId;
   if (contender === -1 || contender === point.owner) {
     point.challenger = -1;
     point.progress = 0;
@@ -68,9 +71,9 @@ export function advanceCapture(point: ControlPoint, captureTicks: number): void 
   }
 }
 
-export function restoreControlPoint(point: ControlPoint, state: ControlPointState, captureTicks: number): void {
-  integer(state.owner, -1, 1, 'point owner');
-  integer(state.challenger, -1, 1, 'point challenger');
+export function restoreControlPoint(point: ControlPoint, state: ControlPointState, captureTicks: number, playerCount: number): void {
+  integer(state.owner, -1, playerCount - 1, 'point owner');
+  integer(state.challenger, -1, playerCount - 1, 'point challenger');
   integer(state.progress, 0, captureTicks - 1, 'point capture progress');
   integer(state.credit, 0, 59, 'point production credit');
   if ((state.progress === 0) !== (state.challenger === -1) ||

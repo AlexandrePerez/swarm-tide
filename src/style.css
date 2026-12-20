@@ -77,3 +77,11 @@ select, input[type=number] { width: 100%; min-width: 0; padding: 5px 7px; }
   .metrics { flex-wrap: wrap; gap: 7px 14px; }.metrics .memory, .metrics .checksum { display: none; }
   .arena-caption { top: 5px; left: 5px; font-size: 8px; }
 }
+
+.scoreboard[hidden], .multi-scoreboard[hidden] { display: none; }
+.multi-scoreboard { display: grid; grid-template-columns: max-content repeat(4, minmax(36px, 1fr)); gap: 2px 6px; flex: 1; max-width: 430px; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.multi-scoreboard strong { font-size: 11px; }
+.multi-label { font-size: 9px; color: var(--muted); text-align: left; }
+.multi-bar { grid-column: 2 / -1; height: 6px; display: flex; overflow: hidden; border-radius: 3px; background: #293a4a; }
+.multi-bar span { height: 100%; transition: width .2s linear; }
+@media (max-width: 520px) { .multi-scoreboard { order: 3; min-width: 100%; max-width: none; } }

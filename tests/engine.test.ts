@@ -43,6 +43,10 @@ describe('deterministic simulation', () => {
     expect(fingerprint(3, 'empty')).toBe('359660f7');
     expect(fingerprint(3, 'obstacles')).toBe('b6bd4bad');
   });
+  it('preserves the version-four fingerprints', () => {
+    expect(fingerprint(4, 'empty')).toBe('9a80c0be');
+    expect(fingerprint(4, 'obstacles', true)).toBe('a8af4e83');
+  });
   it('moves towards the target and respects boundaries with four and eight neighbors', () => {
     for (const neighbors of [4, 8] as const) {
       const sim = fixture([0, 34], [{ x: 2, y: 2 }, { x: 6, y: 4 }], { neighbors });
@@ -187,12 +191,12 @@ describe('deterministic simulation', () => {
       sim.step(commands); recorder.record(commands);
     }
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(4);
+    expect(replay.version).toBe(5);
     expect(verifyReplay(replay)).toBe(true);
     const restored = Simulation.fromSnapshot(sim.snapshot());
     expect(restored.snapshot()).toEqual(sim.snapshot());
     const initial = new Simulation(presetConfig(1000)).snapshot();
-    const { attackRange, directional, map, controlPoints, populationCap, captureTicks, productionRate, ...legacyConfig } = initial.config as Config;
+    const { playerCount, attackRange, directional, map, controlPoints, populationCap, captureTicks, productionRate, ...legacyConfig } = initial.config as Config;
     const legacy = Simulation.fromSnapshot({ ...initial, version: 1, engineVersion: 1, config: legacyConfig,
       health: initial.health.map(health => health / 4) });
     const oldRecorder = new Recorder(legacy);

@@ -1,11 +1,19 @@
 import { Simulation } from '../src/simulation/engine.ts';
 import { presetConfig } from '../src/simulation/types.ts';
-import type { TargetCommand } from '../src/simulation/types.ts';
+import type { TargetCommand, PlayerCount } from '../src/simulation/types.ts';
 
 export function commandsForTick(sim: Simulation, phaseLength = 100): TargetCommand[] {
   if (sim.tick % phaseLength !== 0) return [];
   const { width, height } = sim.config;
   const phase = Math.floor(sim.tick / phaseLength) % 4;
+  if (sim.config.playerCount === 4) {
+    const corners = [[1, 1], [3, 1], [1, 3], [3, 3]];
+    const order = [[3, 2, 1, 0], [1, 3, 0, 2], [0, 1, 2, 3], [2, 0, 3, 1]][phase];
+    return sim.players.map(playerId => {
+      const [x, y] = corners[order[playerId]];
+      return { tick: sim.tick, playerId, x: Math.floor(width * x / 4), y: Math.floor(height * y / 4) };
+    });
+  }
   const points = [
     [[3, 2], [1, 2]],
     [[2, 1], [2, 3]],
@@ -16,14 +24,16 @@ export function commandsForTick(sim: Simulation, phaseLength = 100): TargetComma
     x: Math.floor(width * x / 4), y: Math.floor(height * y / 4) }));
 }
 
-export function benchmarkSimulation(population: number, damage = 1): Simulation {
-  return new Simulation({ ...presetConfig(population), seed: 314159, damage });
+export function benchmarkSimulation(population: number, damage = 1, playerCount: PlayerCount = 2, map: 'empty' | 'obstacles' = 'empty', controlPoints = false): Simulation {
+  return new Simulation({ ...presetConfig(population), seed: 314159, damage, playerCount, map, controlPoints,
+    populationCap: Math.min(100000, Math.floor(population * 1.4)) });
 }
 
-export function fingerprint(version: 1 | 2 | 3 | 4 = 4, map: 'empty' | 'obstacles' = 'empty', controlPoints = false): string {
+export function fingerprint(version: 1 | 2 | 3 | 4 | 5 = 5, map: 'empty' | 'obstacles' = 'empty', controlPoints = false, playerCount: PlayerCount = 2): string {
   const baseline = new Simulation({ ...benchmarkSimulation(5000).config, map: version >= 3 ? map : 'empty' });
   const initial = baseline.snapshot();
-  const { controlPoints: ignoredControl, populationCap, captureTicks, productionRate, ...versionThreeConfig } = baseline.config;
+  const { playerCount: ignoredPlayers, ...versionFourConfig } = baseline.config;
+  const { controlPoints: ignoredControl, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
   const { map: ignoredMap, ...versionTwoConfig } = versionThreeConfig;
   const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
   const sim = version === 1
@@ -35,7 +45,14 @@ export function fingerprint(version: 1 | 2 | 3 | 4 = 4, map: 'empty' | 'obstacle
       : version === 3
         ? Simulation.fromSnapshot({ ...initial, version: 3, engineVersion: 3,
           config: { ...versionThreeConfig, attackRange: 2, directional: true, lateral: 2 } })
-        : new Simulation({ ...baseline.config, map, controlPoints, populationCap: 7000, attackRange: 2, directional: true, lateral: 2 });
+        : (() => {
+          const current = new Simulation({ ...baseline.config, map, controlPoints, populationCap: 7000,
+            attackRange: 2, directional: true, lateral: 2, playerCount: version === 4 ? 2 : playerCount });
+          if (version === 5) return current;
+          const state = current.snapshot();
+          const { playerCount: ignored, ...config } = current.config;
+          return Simulation.fromSnapshot({ ...state, version: 4, engineVersion: 4, config });
+        })();
   for (let t = 0; t < 720; t++) sim.step(commandsForTick(sim));
   return sim.hash();
 }

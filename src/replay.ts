@@ -2,7 +2,7 @@ import { Simulation } from './simulation/engine.ts';
 import { ENGINE_VERSION, integer, validatePoint } from './simulation/types.ts';
 import type { Snapshot, TargetCommand } from './simulation/types.ts';
 
-export const REPLAY_VERSION = 4;
+export const REPLAY_VERSION = 5;
 export interface Replay {
   version: number;
   engineVersion: number;
@@ -35,7 +35,7 @@ export class Playback {
   private index = 0;
 
   constructor(replay: Replay) {
-    const supported = replay.version === replay.engineVersion && [1, 2, 3, REPLAY_VERSION].includes(replay.version);
+    const supported = replay.version === replay.engineVersion && [1, 2, 3, 4, REPLAY_VERSION].includes(replay.version);
     if (!supported || replay.initial.engineVersion !== replay.engineVersion) throw new Error('Unsupported replay version');
     this.sim = Simulation.fromSnapshot(replay.initial);
     integer(replay.endTick, this.sim.tick, 0xffffffff, 'end tick');
@@ -44,7 +44,7 @@ export class Playback {
     let players = new Set<number>();
     for (const command of replay.commands) {
       integer(command.tick, this.sim.tick, replay.endTick - 1, 'command tick');
-      integer(command.playerId, 0, 1, 'player');
+      integer(command.playerId, 0, this.sim.config.playerCount - 1, 'player');
       validatePoint(command, this.sim.config);
       if (command.tick < previousTick) throw new Error('Replay commands out of order');
       if (command.tick !== previousTick) { players = new Set(); previousTick = command.tick; }

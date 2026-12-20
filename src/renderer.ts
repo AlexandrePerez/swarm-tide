@@ -1,6 +1,6 @@
 import type { Simulation } from './simulation/engine.ts';
 
-const COLORS = [[61, 218, 234], [255, 158, 85]];
+import { SWARM_COLORS, SWARM_RGB } from './palette.ts';
 
 export class Renderer {
   private readonly pixels: HTMLCanvasElement;
@@ -34,7 +34,7 @@ export class Renderer {
       } else if (id === -1) {
         data[index] = 9; data[index + 1] = 19; data[index + 2] = 29;
       } else {
-        const color = COLORS[sim.playerOf(id)];
+        const color = SWARM_RGB[sim.playerOf(id)];
         const brightness = 0.48 + 0.52 * sim.health[id] / maxHealth;
         data[index] = color[0] * brightness;
         data[index + 1] = color[1] * brightness;
@@ -58,8 +58,8 @@ export class Renderer {
       const x = (point.centerX2 / 2 + 0.5) * displayWidth / width;
       const y = (point.centerY2 / 2 + 0.5) * displayHeight / height;
       const rx = point.radius * displayWidth / width, ry = point.radius * displayHeight / height;
-      const color = point.owner === -1 ? '#b7c8d3' : point.owner === 0 ? '#3ddaeb' : '#ff9e55';
-      const contested = point.presence[0] > 0 && point.presence[1] > 0;
+      const color = point.owner === -1 ? '#b7c8d3' : SWARM_COLORS[point.owner];
+      const contested = point.presence.filter(count => count > 0).length > 1;
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
@@ -77,7 +77,7 @@ export class Renderer {
         ctx.beginPath();
         ctx.ellipse(x, y, rx + 3 * dpr, ry + 3 * dpr, 0, -Math.PI / 2,
           -Math.PI / 2 + 2 * Math.PI * point.progress / sim.config.captureTicks);
-        ctx.strokeStyle = point.challenger === 0 ? '#3ddaeb' : '#ff9e55';
+        ctx.strokeStyle = SWARM_COLORS[point.challenger];
         ctx.lineWidth = 3 * dpr;
         ctx.stroke();
       }
@@ -91,6 +91,7 @@ export class Renderer {
       ctx.restore();
     }
     sim.targets.forEach((point, player) => {
+      if (!sim.counts[player]) return;
       const x = (point.x + 0.5) * displayWidth / width;
       const y = (point.y + 0.5) * displayHeight / height;
       const radius = 8 * dpr;
@@ -103,7 +104,7 @@ export class Renderer {
       ctx.strokeStyle = '#09131d';
       ctx.lineWidth = 4 * dpr;
       ctx.stroke();
-      ctx.strokeStyle = player === 0 ? '#3ddaeb' : '#ff9e55';
+      ctx.strokeStyle = SWARM_COLORS[player];
       ctx.lineWidth = 1.5 * dpr;
       ctx.stroke();
     });

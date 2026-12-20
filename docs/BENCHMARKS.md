@@ -49,3 +49,63 @@ Final validation: 10 Vitest tests passed, eight Playwright browser tests passed 
 ## Limitations and next measurements
 
 No physical mobile device or other CPU architecture was available. These short desktop measurements cannot establish sustained mobile performance, thermal behavior or battery impact. The highest population's combat p95 already consumes more than a 60 Hz simulation tick budget on this machine. A 5k starting population and 30 Hz scheduler remain provisional. Run several-minute tests on real Android and iOS hardware, compare movement settings and record p95/p99 latency, frame cadence, temperature and memory before choosing a supported population target.
+
+## Measured version-five baseline — four-player free-for-all
+
+Environment: AMD Ryzen 7 2700X, Windows 10 x64 build 19045, Node.js 24.22.3. All results are desktop measurements. Run `pnpm bench` to reproduce 36 headless scenarios using 60 warm-up ticks and 240 timing samples, seed 314159. The population is the total across all players. At 5k and 25k, the matrix also includes both maps with control points enabled and disabled; the shared cap is 140% of initial population (capped at 100k).
+
+### Headless engine, empty map
+
+| Starting particles | 2 players movement median / p95 (ms) | 4 players movement median / p95 (ms) | 2 players combat median / p95 (ms) | 4 players combat median / p95 (ms) |
+|---:|---:|---:|---:|---:|
+| 1,000 | 0.132 / 0.151 | 0.152 / 0.199 | 0.129 / 0.206 | 0.046 / 0.134 |
+| 5,000 | 0.681 / 0.796 | 0.839 / 1.003 | 1.011 / 1.252 | 0.898 / 1.205 |
+| 10,000 | 1.617 / 2.311 | 1.684 / 1.762 | 2.495 / 3.080 | 1.992 / 2.693 |
+| 25,000 | 3.816 / 4.131 | 3.795 / 4.762 | 6.118 / 6.625 | 5.540 / 7.428 |
+| 50,000 | 7.495 / 8.585 | 7.706 / 9.967 | 12.157 / 13.034 | 12.314 / 15.318 |
+| 100,000 | 14.933 / 16.809 | 16.916 / 19.469 | 24.279 / 27.311 | 26.506 / 30.949 |
+
+### 25k combat scenarios
+
+| Map | Points | 2p p95 (ms) | 4p p95 (ms) | 2p survivors | 4p survivors |
+|---|---|---:|---:|---:|---:|
+| Empty | Off | 6.625 | 7.428 | 23,231 | 15,077 |
+| Empty | On | 7.331 | 8.628 | 23,232 | 15,136 |
+| Obstacles | Off | 6.714 | 6.896 | 24,656 | 16,548 |
+| Obstacles | On | 7.124 | 7.590 | 24,639 | 16,569 |
+
+Four-player combat mortality differs from the two-player workload; equal initial population does not imply equal live particle count throughout combat. Movement-only cases isolate the cost of player count more closely. With control points, each swarm reserves the shared cap in stable ID slots, and four-player attack diagnostics track incoming damage by attacker. Four flow fields are allocated on obstacle maps. Process-level ArrayBuffer readings include prior allocations and are not an isolated engine memory measure. The 100k cases exceed a 60 Hz simulation budget. Physical mobile measurements remain pending.
+
+### Automated validation
+
+34 Vitest tests, TypeScript validation, Vite build and 12 Playwright tests passed on Windows. The browser suite compares old and new reference hashes across Node, Chromium, Firefox, WebKit and landscape touch emulation and tests four-player replay export/import. Legacy reference hashes through version 4 are preserved (version 4 empty: `9a80c0be`; obstacle/control points: `a8af4e83`).
+
+### Current tactical bot baseline (5k)
+
+Run `pnpm bench:bot` to reproduce the original charge/pursuit comparisons and the 24 rotated-spawn matches. Each rotated match has one patrol and one or three tactical opponents, seed 314159, total population 5k, maximum 1,600 ticks, range 2, directional combat, wide detours, health 20, regeneration 1 and a 7k cap. Time limits are recorded as unfinished rather than wins. Reports include per-player survivors, cumulative owned-point ticks, tick p95, cumulative bot decision p95/max and state hash.
+
+| Players | Map | Points | Tactical wins | Patrol wins | Unfinished | Max of per-match bot p95 (ms) |
+|---:|---|---|---:|---:|---:|---:|
+| 2 | Empty | Off | 2 | 0 | 0 | 0.155 |
+| 2 | Empty | On | 1 | 0 | 1 | 0.274 |
+| 2 | Obstacles | Off | 0 | 0 | 2 | 0.200 |
+| 2 | Obstacles | On | 2 | 0 | 0 | 0.127 |
+| 4 | Empty | Off | 4 | 0 | 0 | 0.454 |
+| 4 | Empty | On | 4 | 0 | 0 | 0.375 |
+| 4 | Obstacles | Off | 4 | 0 | 0 | 0.460 |
+| 4 | Obstacles | On | 2 | 0 | 2 | 0.351 |
+
+The highest observed individual decision batch was 6.419 ms. Four-player results combine the decisions of all living tactical bots. The current tactical policy dominated this weak patrol baseline, but the four-player obstacle/territory matches included two unfinished games. This provides a reproducible baseline; it does not demonstrate strength against skilled humans. The next comparison will substitute a candidate policy in each rotated spawn against the current tactical baseline.
+
+### 25k desktop Chromium renderer
+
+The eight cases ran headless Chromium 151.0.7922.34 with an 800 × 450 Canvas 2D and the existing 30 Hz tick scheduler. Each case measured 75 simulation ticks after warm-up and 150 animation intervals. The harness uses the scripted movement baseline (range 1); input is measured separately in the interactive sandbox.
+
+| Map | Points | 2p tick median / p95 (ms) | 4p tick median / p95 (ms) | 2p / 4p FPS | 2p / 4p input delay (ms) |
+|---|---|---:|---:|---:|---:|
+| Empty | Off | 6.2 / 11.9 | 6.3 / 10.9 | 60 / 60 | 4.2 / 2.5 |
+| Empty | On | 6.7 / 12.8 | 7.1 / 12.1 | 60 / 60 | 2.2 / 5.9 |
+| Obstacles | Off | 5.6 / 8.3 | 5.7 / 7.6 | 60 / 60 | 1.6 / 1.3 |
+| Obstacles | On | 5.9 / 8.1 | 6.8 / 12.4 | 60 / 60 | 2.4 / 7.0 |
+
+All eight browser benchmark cases passed. The reported Chromium heap was 9.54–12.11 MiB. The input values are single samples and FPS measurements use browser callbacks; physical mobile responsiveness and thermal behaviour require real-device measurements. These results also do not include the full directional-combat and tactical-bot workload in each timed tick.

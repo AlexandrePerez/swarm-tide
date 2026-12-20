@@ -1,6 +1,6 @@
 import { nextRandom, mix32 } from './random.ts';
-import { ENGINE_VERSION, SNAPSHOT_VERSION, integer, validateConfig, validatePoint } from './types.ts';
-import type { Config, LegacyConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
+import { ENGINE_VERSION, SNAPSHOT_VERSION, PLAYER_IDS, integer, validateConfig, validatePoint } from './types.ts';
+import type { Config, LegacyConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
 import { createTerrain, nearestWalkable, buildDistanceField, clearLine } from './terrain.ts';
 import { createControlPoints, samplePresence, advanceCapture, restoreControlPoint } from './control.ts';
 import type { ControlPoint } from './control.ts';
@@ -37,16 +37,20 @@ export class Simulation {
   readonly maxHealth: number;
   readonly occupancy: Int32Array;
   readonly terrain: Uint8Array;
-  private readonly fields?: [Int32Array, Int32Array];
+  private readonly fields?: Int32Array[];
   private readonly navigationQueue?: Int32Array;
-  readonly targets: [Point, Point];
-  readonly counts: [number, number];
+  readonly targets: Point[];
+  readonly counts: number[];
+  readonly players: readonly PlayerId[];
+  private readonly offsets: number[];
   readonly split: number;
   readonly controlPoints: ControlPoint[];
-  private readonly nextFree: [number, number] = [0, 0];
+  private readonly nextFree: number[];
   // Diagnostics for the last completed tick. Neither affects future simulation state.
-  readonly engaged: [number, number] = [0, 0];
-  readonly damageDealt: [number, number] = [0, 0];
+  readonly engaged: number[];
+  readonly damageDealt: number[];
+  readonly damageReceived: number[];
+  private readonly incomingByPlayer?: Uint32Array[];
   tick = 0;
   private randomState: number;
   private readonly proposals: Int32Array;
@@ -54,11 +58,11 @@ export class Simulation {
   private readonly priorities: Uint32Array;
   private readonly incoming: Uint32Array;
 
-  constructor(input: Config | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
+  constructor(input: Config | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
-    if (![1, 2, 3, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
+    if (![1, 2, 3, 4, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
     if (snapshot && snapshot.version !== this.engineVersion) throw new Error('Unsupported snapshot version');
-    const config: Config = { ...input, attackRange: 'attackRange' in input ? input.attackRange : 1,
+    const config: Config = { ...input, playerCount: 'playerCount' in input ? input.playerCount : 2, attackRange: 'attackRange' in input ? input.attackRange : 1,
       directional: 'directional' in input ? input.directional : false,
       map: 'map' in input ? input.map : 'empty',
       controlPoints: 'controlPoints' in input ? input.controlPoints : false,
@@ -66,6 +70,8 @@ export class Simulation {
       captureTicks: 'captureTicks' in input ? input.captureTicks : 180,
       productionRate: 'productionRate' in input ? input.productionRate : 120 };
     validateConfig(config);
+    if (this.engineVersion < 5 && config.playerCount !== 2) throw new Error('Old snapshots require two players');
+    if (snapshot && this.engineVersion >= 5 && !('playerCount' in input)) throw new Error('Version-five snapshots require player count');
     if (this.engineVersion === 1 && (config.attackRange !== 1 || config.directional || config.lateral > 1)) {
       throw new Error('Version-one snapshots cannot use experimental rules');
     }
@@ -75,7 +81,7 @@ export class Simulation {
     if (this.engineVersion < 3 && config.map !== 'empty') throw new Error('Old snapshots require the empty map');
     if (snapshot?.engineVersion === 3 && !('map' in input)) throw new Error('Version-three snapshots require a map');
     if (this.engineVersion < 4 && config.controlPoints) throw new Error('Old snapshots cannot use control points');
-    if (snapshot?.engineVersion === 4 && (!('controlPoints' in input) || !('populationCap' in input) ||
+    if (snapshot && this.engineVersion >= 4 && (!('controlPoints' in input) || !('populationCap' in input) ||
       !('captureTicks' in input) || !('productionRate' in input) || !Array.isArray(snapshot.controlPoints))) {
       throw new Error('Version-four snapshots require control point rules and state');
     }
@@ -83,17 +89,26 @@ export class Simulation {
     this.maxHealth = config.health * this.healthScale;
     this.config = Object.freeze({ ...config });
     const { width, height, population, seed } = config;
-    const initialSplit = Math.ceil(population / 2);
-    this.split = config.controlPoints ? config.populationCap : initialSplit;
-    // Each player has a reserved ID range; the combined live count is capped separately.
-    const slots = config.controlPoints ? config.populationCap * 2 : population;
+    this.players = PLAYER_IDS.slice(0, config.playerCount);
+    const initialCounts = this.players.map(player => Math.floor(population / config.playerCount) + Number(player < population % config.playerCount));
+    this.offsets = [0];
+    for (const count of initialCounts) this.offsets.push(this.offsets[this.offsets.length - 1] + (config.controlPoints ? config.populationCap : count));
+    this.split = this.offsets[1];
+    // Reserved ID ranges allow production; the live population cap is shared by all players.
+    const slots = this.offsets[this.offsets.length - 1];
+    this.counts = this.players.map(() => 0);
+    this.engaged = this.players.map(() => 0);
+    this.damageDealt = this.players.map(() => 0);
+    this.damageReceived = this.players.map(() => 0);
+    this.nextFree = this.offsets.slice(0, config.playerCount);
+    if (config.playerCount === 4) this.incomingByPlayer = this.players.map(() => new Uint32Array(slots));
     this.positions = new Int32Array(slots).fill(-1);
     this.health = new Uint32Array(slots);
     this.occupancy = new Int32Array(width * height).fill(-1);
     this.terrain = createTerrain(config);
     this.controlPoints = createControlPoints(config, this.terrain);
     if (config.map === 'obstacles') {
-      this.fields = [new Int32Array(width * height), new Int32Array(width * height)];
+      this.fields = this.players.map(() => new Int32Array(width * height));
       this.navigationQueue = new Int32Array(width * height);
     }
     this.proposals = new Int32Array(slots).fill(-1);
@@ -101,25 +116,28 @@ export class Simulation {
     this.priorities = new Uint32Array(slots);
     this.incoming = new Uint32Array(slots);
     this.randomState = seed || 0x6d2b79f5;
-    this.targets = [{ x: Math.floor(width / 4), y: Math.floor(height / 2) },
-      { x: width - 1 - Math.floor(width / 4), y: Math.floor(height / 2) }];
-    this.targets = this.targets.map(point => this.resolveTarget(point)) as [Point, Point];
-    this.counts = [0, 0];
+    this.targets = this.players.map(player => {
+      const x = player % 2 === 0 ? Math.floor(width / 4) : width - 1 - Math.floor(width / 4);
+      const top = config.playerCount === 2 ? Math.floor(height / 2) : Math.floor(height / 4);
+      const y = player < 2 ? top : height - 1 - top;
+      return this.resolveTarget({ x, y });
+    });
     if (snapshot) {
       this.restore(snapshot);
     } else {
-      for (let player = 0; player < 2; player++) {
-        const start = player === 0 ? 0 : this.split;
-        const count = player === 0 ? initialSplit : population - initialSplit;
+      for (const player of this.players) {
+        const start = this.playerStart(player), count = initialCounts[player];
         const halfWidth = Math.floor(width / 2);
+        const areaHeight = config.playerCount === 4 ? Math.floor(height / 2) : height;
         let blockWidth = 1;
         while (blockWidth < halfWidth && blockWidth * blockWidth < count) blockWidth++;
-        blockWidth = Math.max(blockWidth, Math.ceil(count / height));
+        blockWidth = Math.max(blockWidth, Math.ceil(count / areaHeight));
         const blockHeight = Math.ceil(count / blockWidth);
+        if (blockWidth > halfWidth || blockHeight > areaHeight) throw new Error('Too many particles for this spawn region');
         const startX = Math.floor((halfWidth - blockWidth) / 2);
-        const startY = Math.floor((height - blockHeight) / 2);
+        const startY = Math.floor((areaHeight - blockHeight) / 2);
         const place = (x: number, y: number) => {
-          const cell = y * width + (player === 0 ? x : width - 1 - x);
+          const cell = (player < 2 ? y : height - 1 - y) * width + (player % 2 === 0 ? x : width - 1 - x);
           if (this.terrain[cell] || this.occupancy[cell] !== -1) return;
           const id = start + this.counts[player]++;
           this.positions[id] = cell;
@@ -129,21 +147,24 @@ export class Simulation {
         for (let offset = 0; offset < count; offset++) {
           place(startX + offset % blockWidth, startY + Math.floor(offset / blockWidth));
         }
-        // Preserve the usual centered spawn, filling any blocked slots symmetrically in the free half.
-        for (let y = 0; y < height && this.counts[player] < count; y++) {
+        for (let y = 0; y < areaHeight && this.counts[player] < count; y++) {
           for (let x = 0; x < halfWidth && this.counts[player] < count; x++) place(x, y);
         }
         if (this.counts[player] !== count) throw new Error('Too many particles for this map');
       }
     }
-    this.nextFree[0] = 0;
-    this.nextFree[1] = this.split;
-    this.advanceFree(0);
-    this.advanceFree(1);
-    for (const point of this.controlPoints) samplePresence(point, this.occupancy, this.split);
-    this.refreshField(0);
-    this.refreshField(1);
+    for (const player of this.players) {
+      this.advanceFree(player);
+      this.refreshField(player);
+    }
+    for (const point of this.controlPoints) samplePresence(point, this.occupancy, id => this.playerOf(id));
   }
+
+  playerStart(player: PlayerId): number { return this.offsets[player]; }
+  playerEnd(player: PlayerId): number { return this.offsets[player + 1]; }
+  get population(): number { return this.counts.reduce((sum, count) => sum + count, 0); }
+  get alivePlayers(): PlayerId[] { return this.players.filter(player => this.counts[player] > 0); }
+  get finished(): boolean { return this.alivePlayers.length <= 1; }
 
   resolveTarget(point: Point): Point {
     return nearestWalkable(this.terrain, this.config.width, this.config.height, point);
@@ -160,13 +181,17 @@ export class Simulation {
     }
   }
 
-  playerOf(id: number): PlayerId { return id < this.split ? 0 : 1; }
+  playerOf(id: number): PlayerId {
+    if (id < this.split) return 0;
+    if (this.config.playerCount === 2 || id < this.offsets[2]) return 1;
+    return id < this.offsets[3] ? 2 : 3;
+  }
 
   step(commands: readonly TargetCommand[] = []): void {
     if (this.tick === 0xffffffff) throw new Error('Tick limit reached');
-    const seen = [false, false];
+    const seen = this.players.map(() => false);
     for (const command of commands) {
-      integer(command.playerId, 0, 1, 'player');
+      integer(command.playerId, 0, this.config.playerCount - 1, 'player');
       if (command.tick !== this.tick || seen[command.playerId]) throw new Error('Invalid or duplicate tick command');
       validatePoint(command, this.config);
       seen[command.playerId] = true;
@@ -181,7 +206,19 @@ export class Simulation {
     this.randomState = nextRandom(this.randomState);
     this.move(this.randomState);
     this.combat(this.randomState);
-    if (this.controlPoints.length && this.counts[0] && this.counts[1]) this.updateControlPoints();
+    if (this.controlPoints.length) {
+      if (this.engineVersion >= 5) {
+        for (const point of this.controlPoints) {
+          if (point.owner !== -1 && !this.counts[point.owner]) {
+            point.owner = -1; point.credit = 0;
+          }
+          if (point.challenger !== -1 && !this.counts[point.challenger]) {
+            point.challenger = -1; point.progress = 0;
+          }
+        }
+      }
+      if (!this.finished) this.updateControlPoints();
+    }
     this.tick++;
   }
 
@@ -244,7 +281,7 @@ export class Simulation {
   private combat(salt: number): void {
     const { width, height, damage, regeneration, attackRange, directional } = this.config;
     const { healthScale, maxHealth, engaged, damageDealt } = this;
-    engaged[0] = engaged[1] = damageDealt[0] = damageDealt[1] = 0;
+    engaged.fill(0); damageDealt.fill(0); this.damageReceived.fill(0);
     if (damage === 0 && regeneration === 0) return;
     const { positions, health, occupancy, incoming } = this;
     const offsets = ATTACK_OFFSETS[attackRange];
@@ -272,6 +309,7 @@ export class Simulation {
       }
       if (enemy !== -1 && damage > 0) {
         incoming[enemy] += damage * bestWeight;
+        if (this.incomingByPlayer) this.incomingByPlayer[player][enemy] += damage * bestWeight;
         engaged[player]++;
       }
     }
@@ -279,7 +317,21 @@ export class Simulation {
       if (positions[id] === -1) continue;
       const remaining = health[id] - incoming[id];
       const receivedDamage = incoming[id] > 0;
-      if (receivedDamage) damageDealt[1 - this.playerOf(id)] += Math.min(health[id], incoming[id]);
+      if (receivedDamage) {
+        const victim = this.playerOf(id), actual = Math.min(health[id], incoming[id]);
+        this.damageReceived[victim] += actual;
+        if (this.incomingByPlayer) {
+          // Allocate actual health removed proportionally, with cumulative integer rounding in player order.
+          let cumulative = 0, credited = 0;
+          for (const player of this.players) {
+            cumulative += this.incomingByPlayer[player][id];
+            this.incomingByPlayer[player][id] = 0;
+            const share = Math.floor(actual * cumulative / incoming[id]);
+            damageDealt[player] += share - credited;
+            credited = share;
+          }
+        } else damageDealt[1 - victim] += actual;
+      }
       incoming[id] = 0;
       if (remaining <= 0) {
         occupancy[positions[id]] = -1;
@@ -295,14 +347,14 @@ export class Simulation {
   }
 
   private advanceFree(player: PlayerId): void {
-    const end = player === 0 ? this.split : this.positions.length;
+    const end = this.playerEnd(player);
     while (this.nextFree[player] < end && this.positions[this.nextFree[player]] !== -1) this.nextFree[player]++;
   }
 
   private spawnParticle(player: PlayerId, cell: number): boolean {
-    if (this.occupancy[cell] !== -1 || this.terrain[cell] || this.counts[0] + this.counts[1] >= this.config.populationCap) return false;
+    if (this.occupancy[cell] !== -1 || this.terrain[cell] || this.population >= this.config.populationCap) return false;
     const id = this.nextFree[player];
-    const end = player === 0 ? this.split : this.positions.length;
+    const end = this.playerEnd(player);
     if (id >= end) return false;
     this.positions[id] = cell;
     this.occupancy[cell] = id;
@@ -315,38 +367,39 @@ export class Simulation {
   private updateControlPoints(): void {
     const points = this.controlPoints;
     for (const point of points) {
-      samplePresence(point, this.occupancy, this.split);
+      samplePresence(point, this.occupancy, id => this.playerOf(id));
       advanceCapture(point, this.config.captureTicks);
     }
     // Rotate production priority whenever the global cap leaves too few slots for every point.
     for (let i = 0; i < points.length; i++) {
       const point = points[(this.tick + i) % points.length];
-      if (point.owner === -1 || point.presence[1 - point.owner] > 0) continue;
+      if (point.owner === -1 || point.presence.some((count, player) => player !== point.owner && count > 0)) continue;
       point.credit += this.config.productionRate;
       let remaining = Math.floor(point.credit / 60);
       point.credit %= 60;
       for (const cell of point.cells) {
-        if (remaining === 0 || this.counts[0] + this.counts[1] >= this.config.populationCap) break;
+        if (remaining === 0 || this.population >= this.config.populationCap) break;
         if (this.spawnParticle(point.owner, cell)) remaining--;
       }
     }
   }
 
   snapshot(): Snapshot {
-    const { controlPoints, populationCap, captureTicks, productionRate, ...versionThreeConfig } = this.config;
+    const { playerCount, ...versionFourConfig } = this.config;
+    const { controlPoints, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
     const { map, ...versionTwoConfig } = versionThreeConfig;
     const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
     const config = this.engineVersion === 1 ? legacyConfig : this.engineVersion === 2 ? versionTwoConfig
-      : this.engineVersion === 3 ? versionThreeConfig : { ...this.config };
+      : this.engineVersion === 3 ? versionThreeConfig : this.engineVersion === 4 ? versionFourConfig : { ...this.config };
     const points = this.engineVersion >= 4 ? { controlPoints: this.controlPoints.map(({ owner, challenger, progress, credit }) =>
       ({ owner, challenger, progress, credit })) } : {};
     return { version: this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, engineVersion: this.engineVersion, config,
-      tick: this.tick, randomState: this.randomState, targets: this.targets.map(p => ({ ...p })) as [Point, Point],
+      tick: this.tick, randomState: this.randomState, targets: this.targets.map(p => ({ ...p })),
       positions: Array.from(this.positions), health: Array.from(this.health), ...points };
   }
 
   static fromSnapshot(snapshot: Snapshot): Simulation {
-    if (![1, 2, 3, ENGINE_VERSION].includes(snapshot.engineVersion) ||
+    if (![1, 2, 3, 4, ENGINE_VERSION].includes(snapshot.engineVersion) ||
       snapshot.version !== snapshot.engineVersion) throw new Error('Unsupported snapshot version');
     return new Simulation(snapshot.config, snapshot);
   }
@@ -355,7 +408,7 @@ export class Simulation {
     integer(snapshot.tick, 0, 0xffffffff, 'tick');
     integer(snapshot.randomState, 1, 0xffffffff, 'random state');
     if (snapshot.positions.length !== this.positions.length || snapshot.health.length !== this.health.length ||
-        snapshot.targets.length !== 2) throw new Error('Invalid snapshot lengths');
+        snapshot.targets.length !== this.config.playerCount) throw new Error('Invalid snapshot lengths');
     this.tick = snapshot.tick;
     this.randomState = snapshot.randomState;
     snapshot.targets.forEach((point, player) => {
@@ -372,10 +425,10 @@ export class Simulation {
       this.health[id] = health;
       if (cell !== -1) { this.occupancy[cell] = id; this.counts[this.playerOf(id)]++; }
     }
-    if (this.config.controlPoints && this.counts[0] + this.counts[1] > this.config.populationCap) throw new Error('Population cap exceeded');
+    if (this.config.controlPoints && this.population > this.config.populationCap) throw new Error('Population cap exceeded');
     if (this.engineVersion >= 4) {
       if (snapshot.controlPoints?.length !== this.controlPoints.length) throw new Error('Invalid control point snapshot length');
-      for (let i = 0; i < this.controlPoints.length; i++) restoreControlPoint(this.controlPoints[i], snapshot.controlPoints[i], this.config.captureTicks);
+      for (let i = 0; i < this.controlPoints.length; i++) restoreControlPoint(this.controlPoints[i], snapshot.controlPoints[i], this.config.captureTicks, this.config.playerCount);
     }
   }
 
@@ -388,9 +441,10 @@ export class Simulation {
     const ruleFields = this.engineVersion === 1 ? [] : [c.attackRange, Number(c.directional)];
     if (this.engineVersion >= 3) ruleFields.push(Number(c.map === 'obstacles'));
     if (this.engineVersion >= 4) ruleFields.push(Number(c.controlPoints), c.populationCap, c.captureTicks, c.productionRate);
+    if (this.engineVersion >= 5) ruleFields.push(c.playerCount);
     for (const value of [this.engineVersion, this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, c.width, c.height, c.population, c.seed, c.neighbors,
       c.lateral, c.health, c.damage, c.regeneration, ...ruleFields, this.tick, this.randomState,
-      this.targets[0].x, this.targets[0].y, this.targets[1].x, this.targets[1].y]) word(value);
+      ...this.targets.flatMap(target => [target.x, target.y])]) word(value);
     for (let id = 0; id < this.positions.length; id++) { word(this.positions[id]); word(this.health[id]); }
     for (const point of this.controlPoints) {
       word(point.owner); word(point.challenger); word(point.progress); word(point.credit);

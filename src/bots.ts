@@ -3,12 +3,14 @@ import type { Simulation } from './simulation/engine.ts';
 import type { Config, PlayerId, Point, TargetCommand } from './simulation/types.ts';
 
 /** Repeated, tick-indexed waypoints used by the experimental opponent. */
-export function scriptedCommand(tick: number, config: Config): TargetCommand | undefined {
+export function scriptedCommand(tick: number, config: Config, playerId: PlayerId = 1): TargetCommand | undefined {
   if (tick % 120 !== 0) return;
   const { width, height } = config;
   const waypoints = [[2, 2], [1, 1], [1, 3], [3, 2]];
   const [x, y] = waypoints[Math.floor(tick / 120) % waypoints.length];
-  return { tick, playerId: 1, x: Math.floor(width * x / 4), y: Math.floor(height * y / 4) };
+  const px = Math.floor(width * x / 4), py = Math.floor(height * y / 4);
+  return { tick, playerId, x: playerId % 2 === 0 ? width - 1 - px : px,
+    y: playerId >= 2 ? height - 1 - py : py };
 }
 
 const DECISION_INTERVAL = 8;
@@ -27,8 +29,8 @@ function squaredDistance(a: Point, b: Point): number {
 
 export function swarmSummary(sim: Simulation, player: PlayerId): SwarmSummary {
   const { width, height } = sim.config;
-  const start = player === 0 ? 0 : sim.split;
-  const end = player === 0 ? sim.split : sim.positions.length;
+  const start = sim.playerStart(player);
+  const end = sim.playerEnd(player);
   let x = 0, y = 0, count = 0, minX = width, minY = height, maxX = 0, maxY = 0;
   for (let id = start; id < end; id++) {
     const cell = sim.positions[id];
@@ -55,10 +57,10 @@ function shifted(point: Point, dx: number, dy: number, distance: number, config:
   };
 }
 
-function nearestOpponent(sim: Simulation, player: PlayerId, origin: Point): Point {
-  const start = player === 0 ? sim.split : 0;
-  const end = player === 0 ? sim.positions.length : sim.split;
-  let best = sim.targets[1 - player], score = Number.MAX_SAFE_INTEGER;
+function nearestOpponent(sim: Simulation, enemy: PlayerId, origin: Point): Point {
+  const start = sim.playerStart(enemy);
+  const end = sim.playerEnd(enemy);
+  let best = sim.targets[enemy], score = Number.MAX_SAFE_INTEGER;
   for (let id = start; id < end; id++) {
     const cell = sim.positions[id];
     if (cell < 0) continue;
@@ -77,8 +79,8 @@ interface Contact {
 
 function sampledContacts(sim: Simulation, player: PlayerId): Contact[] {
   const { width, height, attackRange } = sim.config;
-  const start = player === 0 ? 0 : sim.split;
-  const end = player === 0 ? sim.split : sim.positions.length;
+  const start = sim.playerStart(player);
+  const end = sim.playerEnd(player);
   const stride = sim.counts[player] > 2_000 ? 4 : 1;
   const first = start + Math.floor(sim.tick / DECISION_INTERVAL) % stride;
   const contacts: Contact[] = [];
@@ -127,21 +129,34 @@ export class TacticalBot {
   private engagedLast = false;
   private lastContactTick = 0;
   private badExchanges = 0;
+  private rival?: PlayerId;
 
   constructor(player: PlayerId = 1) { this.player = player; }
 
   command(sim: Simulation): TargetCommand | undefined {
-    const enemy = (1 - this.player) as PlayerId;
+    if (!sim.counts[this.player] || sim.finished) return;
     this.dealt += sim.damageDealt[this.player];
-    this.received += sim.damageDealt[enemy];
-    if (sim.engaged[this.player] || sim.engaged[enemy]) {
+    this.received += sim.damageReceived[this.player];
+    if (sim.engaged[this.player] || sim.damageReceived[this.player]) {
       this.engagedLast = true;
       this.lastContactTick = sim.tick;
     }
-    if (sim.tick % DECISION_INTERVAL !== 0 || !sim.counts[this.player] || !sim.counts[enemy]) return;
+    if (sim.tick % DECISION_INTERVAL !== 0) return;
 
     const own = swarmSummary(sim, this.player);
-    const rival = swarmSummary(sim, enemy);
+    let enemy: PlayerId | undefined, nearest = Number.MAX_SAFE_INTEGER;
+    let rival: SwarmSummary | undefined;
+    for (const candidate of sim.alivePlayers) {
+      if (candidate === this.player) continue;
+      const summary = swarmSummary(sim, candidate);
+      const score = squaredDistance(own.center, summary.center);
+      if (score < nearest) { enemy = candidate; rival = summary; nearest = score; }
+    }
+    if (enemy === undefined || !rival) return;
+    if (this.rival !== enemy) {
+      this.side = undefined;
+      this.rival = enemy;
+    }
     const dx = rival.center.x - own.center.x, dy = rival.center.y - own.center.y;
     const contact = this.engagedLast;
     const losing = this.received * 3 > this.dealt * 4 && this.received > 0;
@@ -188,7 +203,7 @@ export class TacticalBot {
         target = this.chooseSide(rival.center, flankX, flankY, rival.radius + Math.ceil(own.radius / 2),
           own.center, sim.config);
       } else {
-        target = this.engagementTarget(sim, own, rival, dx, dy, contact);
+        target = this.engagementTarget(sim, enemy, own, rival, dx, dy, contact);
       }
     }
     target = sim.resolveTarget(target);
@@ -198,11 +213,11 @@ export class TacticalBot {
   }
 
   private controlObjective(sim: Simulation, origin: Point): Point | undefined {
-    const enemy = (1 - this.player) as PlayerId;
     let best: Point | undefined, bestScore = Number.MAX_SAFE_INTEGER;
     for (const point of sim.controlPoints) {
-      if (point.owner === this.player && point.presence[enemy] === 0) continue;
-      if (point.challenger === this.player && point.presence[enemy] === 0) return { x: point.x, y: point.y };
+      const hostile = point.presence.some((count, player) => player !== this.player && count > 0);
+      if (point.owner === this.player && !hostile) continue;
+      if (point.challenger === this.player && !hostile) return { x: point.x, y: point.y };
       const score = squaredDistance(point, origin);
       if (score < bestScore) { best = { x: point.x, y: point.y }; bestScore = score; }
     }
@@ -221,10 +236,10 @@ export class TacticalBot {
     return this.side === 1 ? left : right;
   }
 
-  private engagementTarget(sim: Simulation, own: SwarmSummary, rival: SwarmSummary,
+  private engagementTarget(sim: Simulation, enemy: PlayerId, own: SwarmSummary, rival: SwarmSummary,
     dx: number, dy: number, contact: boolean): Point {
     const center = rival.count < 600 || rival.spread > rival.radius * 5
-      ? nearestOpponent(sim, this.player, own.center) : rival.center;
+      ? nearestOpponent(sim, enemy, own.center) : rival.center;
     const pressure = shifted(center, dx, dy, Math.ceil(rival.radius / 2), sim.config);
     if (!sim.config.directional || !contact) return pressure;
     const contacts = sampledContacts(sim, this.player);

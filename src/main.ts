@@ -8,21 +8,22 @@ import { scriptedCommand, TacticalBot } from './bots.ts';
 import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
+import { SWARM_NAMES, SWARM_COLORS } from './palette.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const value = (id: string) => Number(el<HTMLInputElement>(id).value);
 const canvas = el<HTMLCanvasElement>('map');
 let sim = new Simulation(configFromForm());
 let recorder = new Recorder(sim);
-let tacticalBot = new TacticalBot();
+let tacticalBots = sim.players.map(player => new TacticalBot(player));
 let playback: Playback | undefined;
 let paused = false;
 let accumulator = 0;
-let metrics = new Metrics();
+let metrics = new Metrics(sim.config.playerCount);
 let lastFrame = performance.now();
 let verification = 0;
 const renderer = new Renderer(canvas);
-const input = new Input(canvas, () => sim.config, () => value('controlled-player') as PlayerId, () => !playback && !paused);
+const input = new Input(canvas, () => sim.config, () => value('controlled-player') as PlayerId, () => !playback && !paused && sim.counts[value('controlled-player')] > 0);
 const message = (text: string) => { el('replay-message').textContent = text; };
 const number = (n: number) => n.toLocaleString('en-US');
 
@@ -30,7 +31,7 @@ function configFromForm(): Config {
   const base = presetConfig(value('population'));
   const cap = Math.max(base.population, Math.min(MAX_POPULATION, base.width * base.height, value('population-cap')));
   el<HTMLInputElement>('population-cap').value = String(cap);
-  return { ...base, map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
+  return { ...base, playerCount: value('player-count') as Config['playerCount'], map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
     lateral: value('lateral'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
     health: value('health'), damage: value('damage'), regeneration: value('regeneration'),
     controlPoints: value('control-mode') === 1, populationCap: cap,
@@ -38,7 +39,7 @@ function configFromForm(): Config {
 }
 function loadFormConfig(config: Readonly<Config>): void {
   const fields: Record<string, number> = {
-    population: config.population, seed: config.seed, neighbors: config.neighbors, lateral: config.lateral,
+    population: config.population, 'player-count': config.playerCount, seed: config.seed, neighbors: config.neighbors, lateral: config.lateral,
     'attack-range': config.attackRange, directional: Number(config.directional), health: config.health,
     damage: config.damage, regeneration: config.regeneration, 'control-mode': Number(config.controlPoints),
     'population-cap': config.populationCap, 'capture-ticks': config.captureTicks, 'production-rate': config.productionRate,
@@ -60,11 +61,11 @@ function reset(): void {
   try {
     sim = new Simulation(configFromForm());
     recorder = new Recorder(sim);
-    tacticalBot = new TacticalBot();
+    tacticalBots = sim.players.map(player => new TacticalBot(player));
     playback = undefined;
-    metrics = new Metrics();
+    metrics = new Metrics(sim.config.playerCount);
     verification++;
-    input.clear();
+    syncOpponent();
     setPaused(false);
     message('New run started.');
     updateDashboard();
@@ -78,27 +79,76 @@ function updateComparison(id: string, label: string, cyan: number, amber: number
   bar.classList.toggle('empty', total === 0);
   bar.setAttribute('aria-label', `${label}: Cyan ${number(Math.round(cyan))}, Amber ${number(Math.round(amber))}`);
 }
+function updateMultiScoreboard(): void {
+  const panel = el('multi-scoreboard');
+  if (!panel.children.length) {
+    panel.append(document.createElement('span'));
+    for (const player of sim.players) {
+      const label = document.createElement('span');
+      label.className = 'team-heading';
+      label.style.color = SWARM_COLORS[player];
+      label.textContent = SWARM_NAMES[player].toUpperCase();
+      panel.append(label);
+    }
+    for (const [id, label] of [['population', 'Population'], ['contacts', 'Contacts'], ['damage', 'Damage/s']]) {
+      const heading = document.createElement('span');
+      heading.className = 'multi-label';
+      heading.textContent = label;
+      panel.append(heading);
+      for (const player of sim.players) {
+        const metric = document.createElement('strong');
+        metric.id = 'multi-' + id + '-' + player;
+        metric.style.color = SWARM_COLORS[player];
+        panel.append(metric);
+      }
+      const bar = document.createElement('div');
+      bar.className = 'multi-bar';
+      bar.id = 'multi-' + id + '-bar';
+      bar.setAttribute('role', 'img');
+      for (const player of sim.players) {
+        const segment = document.createElement('span');
+        segment.style.background = SWARM_COLORS[player];
+        bar.append(segment);
+      }
+      panel.append(bar);
+    }
+  }
+  for (const [id, values] of [['population', sim.counts], ['contacts', sim.engaged], ['damage', metrics.damagePerSecond]] as const) {
+    const total = values.reduce((sum, count) => sum + count, 0);
+    const bar = el('multi-' + id + '-bar');
+    for (const player of sim.players) {
+      el('multi-' + id + '-' + player).textContent = number(Math.round(values[player]));
+      (bar.children[player] as HTMLElement).style.width = (total ? 100 * values[player] / total : 0) + '%';
+    }
+    bar.setAttribute('aria-label', id + ': ' + sim.players.map(player => SWARM_NAMES[player] + ' ' + number(Math.round(values[player]))).join(', '));
+  }
+}
 function updateDashboard(): void {
-  el('cyan-count').textContent = number(sim.counts[0]);
-  el('amber-count').textContent = number(sim.counts[1]);
-  el('cyan-engaged').textContent = number(sim.engaged[0]);
-  el('amber-engaged').textContent = number(sim.engaged[1]);
-  el('cyan-dps').textContent = number(Math.round(metrics.damagePerSecond[0]));
-  el('amber-dps').textContent = number(Math.round(metrics.damagePerSecond[1]));
-  updateComparison('balance-fill', 'Population', ...sim.counts);
-  updateComparison('contacts-fill', 'Contacts', ...sim.engaged);
-  updateComparison('damage-fill', 'Damage per second', ...metrics.damagePerSecond);
+  const multi = sim.config.playerCount === 4;
+  el('duel-scoreboard').hidden = multi;
+  el('multi-scoreboard').hidden = !multi;
+  if (multi) updateMultiScoreboard();
+  else {
+    el('cyan-count').textContent = number(sim.counts[0]);
+    el('amber-count').textContent = number(sim.counts[1]);
+    el('cyan-engaged').textContent = number(sim.engaged[0]);
+    el('amber-engaged').textContent = number(sim.engaged[1]);
+    el('cyan-dps').textContent = number(Math.round(metrics.damagePerSecond[0]));
+    el('amber-dps').textContent = number(Math.round(metrics.damagePerSecond[1]));
+    updateComparison('balance-fill', 'Population', sim.counts[0], sim.counts[1]);
+    updateComparison('contacts-fill', 'Contacts', sim.engaged[0], sim.engaged[1]);
+    updateComparison('damage-fill', 'Damage per second', metrics.damagePerSecond[0], metrics.damagePerSecond[1]);
+  }
   el('tick-count').textContent = `TICK ${number(sim.tick)}`;
   const summary = el('control-summary');
   summary.hidden = !sim.config.controlPoints;
   if (sim.config.controlPoints) {
-    const cyan = sim.controlPoints.filter(point => point.owner === 0).length;
-    const amber = sim.controlPoints.filter(point => point.owner === 1).length;
-    summary.textContent = `POINTS ${cyan}–${amber} · ${number(sim.counts[0] + sim.counts[1])}/${number(sim.config.populationCap)}`;
+    const owned = sim.players.map(player => sim.controlPoints.filter(point => point.owner === player).length);
+    summary.textContent = 'POINTS ' + owned.join('–') + ' · ' + number(sim.population) + '/' + number(sim.config.populationCap);
   }
   const end = el('end-banner');
-  end.hidden = sim.counts[0] > 0 && sim.counts[1] > 0;
-  if (!end.hidden) end.textContent = sim.counts[0] === sim.counts[1] ? 'Draw' : sim.counts[0] > 0 ? 'Cyan wins' : 'Amber wins';
+  end.hidden = !sim.finished;
+  if (!end.hidden) end.textContent = sim.alivePlayers.length === 0 ? 'Draw' : SWARM_NAMES[sim.alivePlayers[0]] + ' wins';
   el('hash').textContent = sim.hash();
 }
 function nextTick(): void {
@@ -114,12 +164,15 @@ function nextTick(): void {
   if (delay !== undefined) metrics.inputDelay = delay;
   const opponentMode = el<HTMLSelectElement>('opponent').value;
   if (opponentMode !== 'manual') {
-    const bot = opponentMode === 'tactical' ? tacticalBot.command(sim) : scriptedCommand(sim.tick, sim.config);
-    if (bot && !commands.some(command => command.playerId === 1)) commands.push(bot);
+    for (const player of sim.players) {
+      if (player === 0 || !sim.counts[player]) continue;
+      const bot = opponentMode === 'tactical' ? tacticalBots[player].command(sim) : scriptedCommand(sim.tick, sim.config, player);
+      if (bot && !commands.some(command => command.playerId === player)) commands.push(bot);
+    }
   }
   sim.step(commands);
   recorder.record(commands);
-  if (!sim.counts[0] || !sim.counts[1]) setPaused(true);
+  if (sim.finished) setPaused(true);
 }
 function frame(now: number): void {
   const elapsed = Math.min(now - lastFrame, 250);
@@ -131,7 +184,7 @@ function frame(now: number): void {
       accumulator -= interval;
       const start = performance.now();
       nextTick();
-      metrics.tick(performance.now() - start, sim.damageDealt[0] / sim.healthScale, sim.damageDealt[1] / sim.healthScale);
+      metrics.tick(performance.now() - start, sim.damageDealt.map(damage => damage / sim.healthScale));
     }
   }
   renderer.render(sim);
@@ -157,6 +210,7 @@ el('settings-toggle').onclick = () => openSettings(!el('settings').classList.con
 el('close-settings').onclick = () => openSettings(false);
 el('pause').onclick = () => {
   if (playback?.done) { message('Choose Play replay to restart.'); return; }
+  if (!playback && sim.finished) { message('Reset to start a new battle.'); return; }
   setPaused(!paused);
 };
 el('reset').onclick = reset;
@@ -164,9 +218,11 @@ el('apply').onclick = reset;
 const opponent = el<HTMLSelectElement>('opponent');
 function syncOpponent(): void {
   const control = el<HTMLSelectElement>('controlled-player');
-  if (opponent.value !== 'manual') control.value = '0';
+  const previous = value('controlled-player');
+  control.replaceChildren(...sim.players.map(player => new Option(SWARM_NAMES[player] + ' swarm', String(player))));
+  control.value = String(opponent.value === 'manual' && sim.players.includes(previous as PlayerId) ? previous : 0);
   control.disabled = opponent.value !== 'manual';
-  tacticalBot = new TacticalBot();
+  tacticalBots = sim.players.map(player => new TacticalBot(player));
   input.clear();
 }
 opponent.onchange = syncOpponent;
@@ -189,7 +245,8 @@ file.onchange = async () => {
     verification++;
     sim = playback.sim;
     loadFormConfig(sim.config);
-    metrics = new Metrics();
+    syncOpponent();
+    metrics = new Metrics(sim.config.playerCount);
     input.clear();
     setPaused(true);
     message(`Imported replay • ${candidate.endTick} ticks. Settings copied for a new run.`);
@@ -202,7 +259,7 @@ el('replay').onclick = () => {
     playback = new Playback(currentReplay());
     verification++;
     sim = playback.sim;
-    metrics = new Metrics();
+    metrics = new Metrics(sim.config.playerCount);
     input.clear();
     setPaused(playback.done);
     if (playback.done) message(playback.verify() ? 'Replay matched.' : 'Replay hash mismatch.');

@@ -7,19 +7,23 @@ export function percentile(samples: number[], fraction: number): number {
 export class Metrics {
   private times: number[] = [];
   private frames = 0;
-  private damage: [number, number] = [0, 0];
+  private damage: number[];
   private windowStart = performance.now();
   fps = 0;
   ticksPerSecond = 0;
   median = 0;
   p95 = 0;
   inputDelay: number | undefined;
-  readonly damagePerSecond: [number, number] = [0, 0];
+  readonly damagePerSecond: number[];
 
-  tick(duration: number, cyanDamage = 0, amberDamage = 0): void {
+  constructor(playerCount = 2) {
+    this.damage = Array(playerCount).fill(0);
+    this.damagePerSecond = Array(playerCount).fill(0);
+  }
+
+  tick(duration: number, damage: readonly number[] = []): void {
     this.times.push(duration);
-    this.damage[0] += cyanDamage;
-    this.damage[1] += amberDamage;
+    for (let player = 0; player < this.damage.length; player++) this.damage[player] += damage[player] ?? 0;
   }
   frame(now: number): boolean {
     this.frames++;
@@ -27,7 +31,7 @@ export class Metrics {
     if (elapsed < 1000) return false;
     this.fps = this.frames * 1000 / elapsed;
     this.ticksPerSecond = this.times.length * 1000 / elapsed;
-    for (const player of [0, 1] as const) {
+    for (let player = 0; player < this.damage.length; player++) {
       this.damagePerSecond[player] = this.damage[player] * 1000 / elapsed;
       this.damage[player] = 0;
     }

@@ -9,8 +9,8 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Control sandbox v0.5</p></div></div>
-        <div class="scoreboard" aria-label="Swarm comparison">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Four-player sandbox v0.6</p></div></div>
+        <div class="scoreboard" id="duel-scoreboard" aria-label="Swarm comparison">
           <span class="team-heading cyan">CYAN</span><span></span><span class="team-heading amber">AMBER</span>
           <strong class="population cyan" id="cyan-count">0</strong>
           <div class="balance" role="img" aria-label="Population"><div class="balance-fill" id="balance-fill"></div><span>Population</span></div>
@@ -22,6 +22,7 @@
           <div class="balance empty" role="img" aria-label="Damage per second"><div class="balance-fill" id="damage-fill"></div><span>Damage/s</span></div>
           <strong class="combat-number amber" id="amber-dps">0</strong>
         </div>
+        <div class="multi-scoreboard" id="multi-scoreboard" aria-label="Four swarm comparison" hidden></div>
         <div class="actions">
           <button id="pause" class="primary" type="button">Pause</button>
           <button id="reset" type="button">Reset</button>
@@ -41,13 +42,14 @@
           <section>
             <h3>Battle setup</h3>
             <label>Map<select id="map-select"><option value="empty">Empty arena</option><option value="obstacles" selected>Three gates</option></select></label>
-            <label>Population<select id="population"><option>1000</option><option>5000</option><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
+            <label>Players<select id="player-count"><option value="2" selected>2 players</option><option value="4">4 players</option></select></label>
+            <label>Total population<select id="population"><option>1000</option><option>5000</option><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
             <label>Control points<select id="control-mode"><option value="0">Off</option><option value="1" selected>On</option></select></label>
             <label>Population cap<input id="population-cap" type="number" min="2" max="100000" step="1000" value="35000" /></label>
             <label>Capture (ticks)<input id="capture-ticks" type="number" min="1" max="3600" step="30" value="180" /></label>
             <label>Spawn / 60 ticks<input id="production-rate" type="number" min="0" max="6000" step="10" value="120" /></label>
             <label>Random seed<input id="seed" type="number" min="0" max="4294967295" value="1" step="1" /></label>
-            <label>Opponent<select id="opponent"><option value="tactical" selected>Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>
+            <label>Opponents<select id="opponent"><option value="tactical" selected>Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>
             <label>Control<select id="controlled-player"><option value="0">Cyan swarm</option><option value="1">Amber swarm</option></select></label>
           </section>
           <section>

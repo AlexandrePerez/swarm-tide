@@ -29,10 +29,12 @@ export function benchmarkSimulation(population: number, damage = 1, playerCount:
     populationCap: Math.min(100000, Math.floor(population * 1.4)) });
 }
 
-export function fingerprint(version: 1 | 2 | 3 | 4 | 5 = 5, map: 'empty' | 'obstacles' = 'empty', controlPoints = false, playerCount: PlayerCount = 2): string {
+export function fingerprint(version: 1 | 2 | 3 | 4 | 5 | 6 = 6, map: 'empty' | 'obstacles' = 'empty', controlPoints = false,
+  playerCount: PlayerCount = 2, overflow = 0): string {
   const baseline = new Simulation({ ...benchmarkSimulation(5000).config, map: version >= 3 ? map : 'empty' });
   const initial = baseline.snapshot();
-  const { playerCount: ignoredPlayers, ...versionFourConfig } = baseline.config;
+  const { overflow: ignoredOverflow, ...versionFiveConfig } = baseline.config;
+  const { playerCount: ignoredPlayers, ...versionFourConfig } = versionFiveConfig;
   const { controlPoints: ignoredControl, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
   const { map: ignoredMap, ...versionTwoConfig } = versionThreeConfig;
   const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
@@ -47,11 +49,13 @@ export function fingerprint(version: 1 | 2 | 3 | 4 | 5 = 5, map: 'empty' | 'obst
           config: { ...versionThreeConfig, attackRange: 2, directional: true, lateral: 2 } })
         : (() => {
           const current = new Simulation({ ...baseline.config, map, controlPoints, populationCap: 7000,
-            attackRange: 2, directional: true, lateral: 2, playerCount: version === 4 ? 2 : playerCount });
-          if (version === 5) return current;
+            attackRange: 2, directional: true, lateral: 2, playerCount: version === 4 ? 2 : playerCount, overflow: version === 6 ? overflow : 0 });
+          if (version === 6) return current;
           const state = current.snapshot();
-          const { playerCount: ignored, ...config } = current.config;
-          return Simulation.fromSnapshot({ ...state, version: 4, engineVersion: 4, config });
+          const { overflow: ignored, ...config } = current.config;
+          if (version === 5) return Simulation.fromSnapshot({ ...state, version: 5, engineVersion: 5, config });
+          const { playerCount: ignoredCount, ...oldConfig } = config;
+          return Simulation.fromSnapshot({ ...state, version: 4, engineVersion: 4, config: oldConfig });
         })();
   for (let t = 0; t < 720; t++) sim.step(commandsForTick(sim));
   return sim.hash();

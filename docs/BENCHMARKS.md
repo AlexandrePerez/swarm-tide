@@ -109,3 +109,7 @@ The eight cases ran headless Chromium 151.0.7922.34 with an 800 × 450 Canvas 2D
 | Obstacles | On | 5.9 / 8.1 | 6.8 / 12.4 | 60 / 60 | 2.4 / 7.0 |
 
 All eight browser benchmark cases passed. The reported Chromium heap was 9.54–12.11 MiB. The input values are single samples and FPS measurements use browser callbacks; physical mobile responsiveness and thermal behaviour require real-device measurements. These results also do not include the full directional-combat and tactical-bot workload in each timed tick.
+
+## Version-six overflow experiment
+
+See [Overflow movement experiment](OVERFLOW_EXPERIMENT.md) for the 32 movement and eight directional-combat scenarios comparing pressure levels on both maps.

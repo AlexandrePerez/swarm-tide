@@ -57,6 +57,7 @@ for (const scenario of scenarios) {
     await page.locator('#player-count').selectOption(String(playerCount));
     await page.locator('#map-select').selectOption(map);
     await page.locator('#control-mode').selectOption(controlPoints ? '1' : '0');
+    await page.locator('#overflow').selectOption('0');
     await page.locator('#population-cap').fill(String(Math.min(100000, Math.floor(population * 1.4))));
     await page.locator('#apply').click();
     await page.locator('#close-settings').click();

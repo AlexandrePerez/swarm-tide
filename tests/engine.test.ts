@@ -47,6 +47,11 @@ describe('deterministic simulation', () => {
     expect(fingerprint(4, 'empty')).toBe('9a80c0be');
     expect(fingerprint(4, 'obstacles', true)).toBe('a8af4e83');
   });
+  it('preserves the version-five duel and four-player fingerprints', () => {
+    expect(fingerprint(5)).toBe('4112f8b0');
+    expect(fingerprint(5, 'empty', false, 4)).toBe('421670dc');
+    expect(fingerprint(5, 'obstacles', true, 4)).toBe('d229238d');
+  });
   it('moves towards the target and respects boundaries with four and eight neighbors', () => {
     for (const neighbors of [4, 8] as const) {
       const sim = fixture([0, 34], [{ x: 2, y: 2 }, { x: 6, y: 4 }], { neighbors });
@@ -191,7 +196,7 @@ describe('deterministic simulation', () => {
       sim.step(commands); recorder.record(commands);
     }
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(5);
+    expect(replay.version).toBe(6);
     expect(verifyReplay(replay)).toBe(true);
     const restored = Simulation.fromSnapshot(sim.snapshot());
     expect(restored.snapshot()).toEqual(sim.snapshot());

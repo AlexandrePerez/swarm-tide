@@ -18,6 +18,7 @@ pnpm build
 pnpm bench
 pnpm bench:combat
 pnpm bench:bot
+pnpm bench:overflow
 pnpm exec playwright install
 pnpm test:e2e
 pnpm bench:browser
@@ -37,6 +38,8 @@ Version 0.5 adds optional **Control points** on both maps, with configurable cap
 
 Version 0.6 adds a four-player free-for-all in Battle setup. Total population and cap are shared across all swarms; one human controls Cyan and three opponents use the selected bot policy. Manual control permits switching among all active players. The last surviving swarm wins. Four-player maps use four mirrored control points. Replays from earlier versions remain supported.
 
+Version 0.7 adds **Overflow** in Movement & combat, with Off, Low, Medium and High settings. Crowded fighters can prefer open space or step temporarily away from their goal. Medium is the experimental sandbox default; the other movement settings remain independent. Compare the same seed with different pressure levels and reset between runs.
+
 ## Deployment
 
 In the repository's settings, open **Pages**, set the publishing source to **GitHub Actions**, and allow the default branch to deploy to the `github-pages` environment. The workflow tests and builds the site on pushes to `main`; it can also be started manually. Pull requests run the separate validation workflow.
@@ -51,6 +54,7 @@ In the repository's settings, open **Pages**, set the publishing source to **Git
 - [Tactical opponent](docs/TACTICAL_OPPONENT.md)
 - [Control points](docs/CONTROL_POINTS.md)
 - [AI roadmap](docs/AI_ROADMAP.md)
+- [Overflow movement experiment](docs/OVERFLOW_EXPERIMENT.md)
 - [Agent instructions](AGENTS.md)
 
 ## Licensing

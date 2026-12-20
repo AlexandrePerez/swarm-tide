@@ -9,13 +9,14 @@ test('engine produces the same hash as Node', async ({ page }) => {
   const expectedControl = fingerprint(4, 'obstacles', true);
   const expectedFour = fingerprint(5, 'obstacles', true, 4);
   const expectedFourOpen = fingerprint(5, 'empty', false, 4);
+  const expectedOverflow = fingerprint(6, 'obstacles', true, 4, 2);
   await page.goto('/tests/browser/harness.html');
   const actual = await page.evaluate(async () => {
     const url = '/scripts/scenario.ts';
     const scenario = await import(url);
-    return [scenario.fingerprint(), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4)];
+    return [scenario.fingerprint(), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4), scenario.fingerprint(6, 'obstacles', true, 4, 2)];
   });
-  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen]);
+  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen, expectedOverflow]);
 });
 
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
@@ -38,6 +39,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#opponent')).toHaveValue('tactical');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');
+  await expect(page.locator('#overflow')).toHaveValue('2');
   await page.locator('#population').selectOption('1000');
   await page.locator('#map-select').selectOption('obstacles');
   await page.locator('#control-mode').selectOption('1');
@@ -45,6 +47,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await page.locator('#attack-range').selectOption('3');
   await page.locator('#directional').selectOption('1');
   await page.locator('#lateral').selectOption('2');
+  await page.locator('#overflow').selectOption('3');
   await page.locator('#opponent').selectOption('manual');
   await page.locator('#controlled-player').selectOption('1');
   await page.locator('#apply').click();
@@ -62,6 +65,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#population-cap')).toHaveValue('1400');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');
+  await expect(page.locator('#overflow')).toHaveValue('3');
   await page.locator('#verify').click();
   await expect(page.locator('#replay-message')).toContainText('Verified');
   await page.locator('#replay').click();

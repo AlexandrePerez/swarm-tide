@@ -9,7 +9,7 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Four-player sandbox v0.6</p></div></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Overflow sandbox v0.7</p></div></div>
         <div class="scoreboard" id="duel-scoreboard" aria-label="Swarm comparison">
           <span class="team-heading cyan">CYAN</span><span></span><span class="team-heading amber">AMBER</span>
           <strong class="population cyan" id="cyan-count">0</strong>
@@ -56,12 +56,14 @@
             <h3>Movement &amp; combat</h3>
             <label>Directions<select id="neighbors"><option value="8" selected>8-way</option><option value="4">4-way</option></select></label>
             <label>Side steps<select id="lateral"><option value="0">Strict progress</option><option value="1">Allow lateral</option><option value="2" selected>Wide detours</option></select></label>
+            <label>Overflow<select id="overflow"><option value="0">Off</option><option value="1">Low</option><option value="2" selected>Medium</option><option value="3">High</option></select></label>
             <label>Attack range<select id="attack-range"><option value="1">1 cell</option><option value="2" selected>2 cells</option><option value="3">3 cells</option></select></label>
             <label>Directional combat<select id="directional"><option value="0">Off</option><option value="1" selected>On</option></select></label>
             <label>Health<input id="health" type="number" min="1" max="65535" value="20" step="1" /></label>
             <label>Damage<input id="damage" type="number" min="0" max="65535" value="1" step="1" /></label>
             <label>Regeneration<input id="regeneration" type="number" min="0" max="65535" value="1" step="1" /></label>
             <p class="hint">Directional damage: front 100%, side 50%, rear 25%. Each fighter still attacks at most one opponent.</p>
+            <p class="hint">Overflow encourages crowded swarms to spread into open space and move around queues.</p>
             <p class="hint">Battle setup and rules apply on Reset.</p>
             <button id="apply" type="button" class="wide">Apply &amp; reset</button>
           </section>

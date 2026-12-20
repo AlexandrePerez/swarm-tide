@@ -23,7 +23,7 @@ pnpm test:e2e
 pnpm bench:browser
 ```
 
-In the sandbox, drag or tap the map to move the cyan swarm's target. Switch the opponent to manual control to experiment with both sides. Change simulation rules and press Reset to start a fresh run. The replay controls export, import, play and verify runs.
+In the sandbox, drag or tap the map to move the cyan swarm's target. Switch the opponent to manual control to experiment with each swarm. Change simulation rules and press Reset to start a fresh run. The replay controls export, import, play and verify runs.
 
 Version 0.2 adds independently configurable attack range (1–3 cells), directional combat and wide lateral detours. The HUD shows the latest engaged attacker counts and actual damage per real second. Imported replays continue with their original engine version; their rule settings are copied into the settings form for experiments in new runs.
 
@@ -34,6 +34,8 @@ For a phone on the same local network, run `pnpm dev --host 0.0.0.0`, open the n
 Version 0.4 adds the **Three gates** map. Select it in Battle setup and reset. Symmetric obstacles block movement and attacks; the swarms navigate around the walls. Empty arena remains the default. Older replays remain supported.
 
 Version 0.5 adds optional **Control points** on both maps, with configurable capture ticks, production per 60 logical ticks and a separate global population cap. Three gates and control points are selected by default. The other modes remain available in Battle setup.
+
+Version 0.6 adds a four-player free-for-all in Battle setup. Total population and cap are shared across all swarms; one human controls Cyan and three opponents use the selected bot policy. Manual control permits switching among all active players. The last surviving swarm wins. Four-player maps use four mirrored control points. Replays from earlier versions remain supported.
 
 ## Deployment
 
@@ -47,6 +49,8 @@ In the repository's settings, open **Pages**, set the publishing source to **Git
 - [Benchmarks](docs/BENCHMARKS.md)
 - [Combat experiments](docs/COMBAT_EXPERIMENTS.md)
 - [Tactical opponent](docs/TACTICAL_OPPONENT.md)
+- [Control points](docs/CONTROL_POINTS.md)
+- [AI roadmap](docs/AI_ROADMAP.md)
 - [Agent instructions](AGENTS.md)
 
 ## Licensing

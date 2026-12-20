@@ -16,6 +16,9 @@
 - Short matches of roughly 3–5 minutes are a hypothesis. Explore multiple victory conditions and evaluate optional local multiplayer later.
 - Organic luminous particles are a possible future art direction.
 
+- Version 0.6 supports two or four free-for-all swarms. The total starting population is divided evenly, with symmetric starting positions and four control points in the four-player mode. Elimination at zero particles is permanent, owned points become neutral, and the final surviving swarm wins.
+- Next AI experiment: terrain topology, influence maps and utility-scored objectives, followed by server-side predictive planning. See the [AI roadmap](docs/AI_ROADMAP.md).
+
 ## Prototype scope
 
-Two swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Map editing, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.
+Two or four swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Map editing, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.

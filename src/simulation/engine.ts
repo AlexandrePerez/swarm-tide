@@ -1,6 +1,6 @@
 import { nextRandom, mix32 } from './random.ts';
 import { ENGINE_VERSION, SNAPSHOT_VERSION, PLAYER_IDS, integer, validateConfig, validatePoint } from './types.ts';
-import type { Config, LegacyConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
+import type { Config, LegacyConfig, VersionFiveConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
 import { createTerrain, nearestWalkable, buildDistanceField, clearLine } from './terrain.ts';
 import { createControlPoints, samplePresence, advanceCapture, restoreControlPoint } from './control.ts';
 import type { ControlPoint } from './control.ts';
@@ -57,19 +57,25 @@ export class Simulation {
   private readonly winners: Int32Array;
   private readonly priorities: Uint32Array;
   private readonly incoming: Uint32Array;
+  private readonly pressureCache?: Uint8Array[];
+  private readonly pressureDelta?: Int16Array;
+  private readonly nearWalls?: Uint8Array;
 
-  constructor(input: Config | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
+  constructor(input: Config | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
-    if (![1, 2, 3, 4, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
+    if (![1, 2, 3, 4, 5, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
     if (snapshot && snapshot.version !== this.engineVersion) throw new Error('Unsupported snapshot version');
     const config: Config = { ...input, playerCount: 'playerCount' in input ? input.playerCount : 2, attackRange: 'attackRange' in input ? input.attackRange : 1,
       directional: 'directional' in input ? input.directional : false,
+      overflow: 'overflow' in input ? input.overflow : 0,
       map: 'map' in input ? input.map : 'empty',
       controlPoints: 'controlPoints' in input ? input.controlPoints : false,
       populationCap: 'populationCap' in input ? input.populationCap : input.population,
       captureTicks: 'captureTicks' in input ? input.captureTicks : 180,
       productionRate: 'productionRate' in input ? input.productionRate : 120 };
     validateConfig(config);
+    if (this.engineVersion < 6 && config.overflow !== 0) throw new Error('Old snapshots cannot use overflow');
+    if (snapshot && this.engineVersion >= 6 && !('overflow' in input)) throw new Error('Version-six snapshots require overflow');
     if (this.engineVersion < 5 && config.playerCount !== 2) throw new Error('Old snapshots require two players');
     if (snapshot && this.engineVersion >= 5 && !('playerCount' in input)) throw new Error('Version-five snapshots require player count');
     if (this.engineVersion === 1 && (config.attackRange !== 1 || config.directional || config.lateral > 1)) {
@@ -106,6 +112,22 @@ export class Simulation {
     this.health = new Uint32Array(slots);
     this.occupancy = new Int32Array(width * height).fill(-1);
     this.terrain = createTerrain(config);
+    if (config.overflow > 0) {
+      this.pressureCache = this.players.map(() => new Uint8Array(width * height));
+      this.pressureDelta = new Int16Array((width + 1) * (height + 1));
+      if (config.map === 'obstacles') {
+        this.nearWalls = new Uint8Array(width * height);
+        for (let cell = 0; cell < this.terrain.length; cell++) {
+          if (!this.terrain[cell]) continue;
+          const x = cell % width, y = Math.floor(cell / width);
+          for (let ny = Math.max(0, y - 2); ny <= Math.min(height - 1, y + 2); ny++) {
+            for (let nx = Math.max(0, x - 2); nx <= Math.min(width - 1, x + 2); nx++) {
+              this.nearWalls[ny * width + nx] = 1;
+            }
+          }
+        }
+      }
+    }
     this.controlPoints = createControlPoints(config, this.terrain);
     if (config.map === 'obstacles') {
       this.fields = this.players.map(() => new Int32Array(width * height));
@@ -222,9 +244,68 @@ export class Simulation {
     this.tick++;
   }
 
+  /** Reconstruct the allied 5-by-5 neighborhood counts with a rectangular difference grid. */
+  private buildPressure(): void {
+    const { width, height } = this.config;
+    const stride = width + 1;
+    const delta = this.pressureDelta!;
+    for (const player of this.players) {
+      if (!this.counts[player]) continue;
+      const cache = this.pressureCache![player];
+      delta.fill(0);
+      cache.fill(0);
+      let minX = width, minY = height, maxX = 0, maxY = 0;
+      for (let id = this.playerStart(player), end = this.playerEnd(player); id < end; id++) {
+        const cell = this.positions[id];
+        if (cell < 0) continue;
+        const x = cell % width, y = Math.floor(cell / width);
+        const left = Math.max(0, x - 2), right = Math.min(width, x + 3);
+        const topY = Math.max(0, y - 2), bottomY = Math.min(height, y + 3);
+        const top = topY * stride, bottom = bottomY * stride;
+        delta[top + left]++; delta[top + right]--;
+        delta[bottom + left]--; delta[bottom + right]++;
+        if (left < minX) minX = left;
+        if (right > maxX) maxX = right;
+        if (topY < minY) minY = topY;
+        if (bottomY > maxY) maxY = bottomY;
+      }
+      for (let y = minY; y < maxY; y++) {
+        const row = y * width, deltaRow = y * stride;
+        let horizontal = 0;
+        for (let x = minX; x < maxX; x++) {
+          horizontal += delta[deltaRow + x];
+          cache[row + x] = horizontal + (y === minY ? 0 : cache[row + x - width]);
+        }
+      }
+    }
+  }
+
+  /** Near walls, correct the rectangular count once using visible allied neighbors. */
+  private pressureAt(cell: number, player: PlayerId): number {
+    const cache = this.pressureCache![player];
+    const cached = cache[cell];
+    if (!this.nearWalls?.[cell]) return cached;
+    if (cached >= 128) return cached - 128;
+    const { width, height } = this.config;
+    const x = cell % width, y = Math.floor(cell / width);
+    const start = this.playerStart(player), end = this.playerEnd(player);
+    let count = 0;
+    const minX = Math.max(0, x - 2), maxX = Math.min(width - 1, x + 2);
+    for (let ny = Math.max(0, y - 2); ny <= Math.min(height - 1, y + 2); ny++) {
+      const row = ny * width;
+      for (let nx = minX; nx <= maxX; nx++) {
+        const id = this.occupancy[row + nx];
+        if (id >= start && id < end && clearLine(this.terrain, width, x, y, nx, ny)) count++;
+      }
+    }
+    cache[cell] = count + 128;
+    return count;
+  }
+
   private move(salt: number): void {
-    const { width, height, neighbors, lateral } = this.config;
+    const { width, height, neighbors, lateral, overflow } = this.config;
     const { positions, occupancy, proposals, priorities, winners } = this;
+    if (this.pressureCache) this.buildPressure();
     for (let id = 0; id < positions.length; id++) {
       const cell = positions[id];
       proposals[id] = -1;
@@ -240,6 +321,7 @@ export class Simulation {
       const allowance = field ? (lateral === 2 ? 1 : 0)
         : lateral === 2 ? Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) : lateral;
       let best = -1, bestScore = current + allowance + 1, bestTie = Number.MAX_SAFE_INTEGER;
+      let pressure = -1, bestDistance = Number.MAX_SAFE_INTEGER;
       const offset = priority % neighbors;
       for (let j = 0; j < neighbors; j++) {
         const d = (offset + j) % neighbors;
@@ -250,7 +332,27 @@ export class Simulation {
         // A diagonal must have free terrain on both wings.
         if (field && d >= 4 && (this.terrain[y * width + nx] || this.terrain[ny * width + x])) continue;
         const score = field ? field[next] : distance(nx, ny, target);
-        if (score < 0 || (lateral === 0 && score >= current)) continue;
+        if (score < 0) continue;
+        if (overflow > 0) {
+          if (pressure < 0) {
+            pressure = this.pressureAt(cell, player);
+            if (pressure >= 6) bestScore = Number.MAX_SAFE_INTEGER;
+          }
+          if (pressure >= 6) {
+            const release = pressure - this.pressureAt(next, player);
+            // Eight cost units approximate one axial step on either type of map.
+            const travel = field ? 8 * (score - current)
+              : Math.trunc(8 * (score - current) / (2 * Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) + 1));
+            const cost = travel - overflow * release;
+            const usualMove = score <= current + allowance && (lateral !== 0 || score < current);
+            if (!usualMove && (release <= 0 || cost >= 0)) continue;
+            const tie = distance(nx, ny, target);
+            if (cost > bestScore || (cost === bestScore && (score > bestTie || (score === bestTie && tie >= bestDistance)))) continue;
+            best = next; bestScore = cost; bestTie = score; bestDistance = tie;
+            continue;
+          }
+        }
+        if (lateral === 0 && score >= current) continue;
         if (field) {
           const tie = distance(nx, ny, target);
           if (score >= current + allowance + 1 || score > bestScore || (score === bestScore && tie >= bestTie)) continue;
@@ -385,12 +487,14 @@ export class Simulation {
   }
 
   snapshot(): Snapshot {
-    const { playerCount, ...versionFourConfig } = this.config;
+    const { overflow, ...versionFiveConfig } = this.config;
+    const { playerCount, ...versionFourConfig } = versionFiveConfig;
     const { controlPoints, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
     const { map, ...versionTwoConfig } = versionThreeConfig;
     const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
     const config = this.engineVersion === 1 ? legacyConfig : this.engineVersion === 2 ? versionTwoConfig
-      : this.engineVersion === 3 ? versionThreeConfig : this.engineVersion === 4 ? versionFourConfig : { ...this.config };
+      : this.engineVersion === 3 ? versionThreeConfig : this.engineVersion === 4 ? versionFourConfig
+        : this.engineVersion === 5 ? versionFiveConfig : { ...this.config };
     const points = this.engineVersion >= 4 ? { controlPoints: this.controlPoints.map(({ owner, challenger, progress, credit }) =>
       ({ owner, challenger, progress, credit })) } : {};
     return { version: this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, engineVersion: this.engineVersion, config,
@@ -399,7 +503,7 @@ export class Simulation {
   }
 
   static fromSnapshot(snapshot: Snapshot): Simulation {
-    if (![1, 2, 3, 4, ENGINE_VERSION].includes(snapshot.engineVersion) ||
+    if (![1, 2, 3, 4, 5, ENGINE_VERSION].includes(snapshot.engineVersion) ||
       snapshot.version !== snapshot.engineVersion) throw new Error('Unsupported snapshot version');
     return new Simulation(snapshot.config, snapshot);
   }
@@ -442,6 +546,7 @@ export class Simulation {
     if (this.engineVersion >= 3) ruleFields.push(Number(c.map === 'obstacles'));
     if (this.engineVersion >= 4) ruleFields.push(Number(c.controlPoints), c.populationCap, c.captureTicks, c.productionRate);
     if (this.engineVersion >= 5) ruleFields.push(c.playerCount);
+    if (this.engineVersion >= 6) ruleFields.push(c.overflow);
     for (const value of [this.engineVersion, this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, c.width, c.height, c.population, c.seed, c.neighbors,
       c.lateral, c.health, c.damage, c.regeneration, ...ruleFields, this.tick, this.randomState,
       ...this.targets.flatMap(target => [target.x, target.y])]) word(value);

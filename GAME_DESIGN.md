@@ -17,9 +17,12 @@
 - Organic luminous particles are a possible future art direction.
 
 - Version 0.6 supports two or four free-for-all swarms. The total starting population is divided evenly, with symmetric starting positions and four control points in the four-player mode. Elimination at zero particles is permanent, owned points become neutral, and the final surviving swarm wins.
-- Next AI experiment: terrain topology, influence maps and utility-scored objectives, followed by server-side predictive planning. See the [AI roadmap](docs/AI_ROADMAP.md).
+- The strategic AI experiment combines terrain topology, influence maps and utility-scored objectives. Server-side predictive planning remains a future experiment. See the [AI roadmap](docs/AI_ROADMAP.md).
 - Version 0.7 experiments with local allied crowd pressure to make swarms spread laterally, leave queues and form wider fronts. Overflow is independently adjustable from Off to High. Measure flow, fighting participation, arrival and CPU cost before choosing the final rule.
 - Version 0.8 enables local target-relative flank vulnerability (front 100%, side 150%, rear 200%) as the next encirclement experiment. Compare flat engagements, flanks and wall-assisted encirclements with the independent On/Off setting.
+- Version 0.9 experiments with terrain-aware strategic AI, including passage selection, local influence, territorial objectives, and combat decisions that consider defender-facing vulnerability.
+- Future fairness experiments: configurable AI reaction time before its first command; a configurable maximum number of target commands per simulated second, with AI planning cadence adjusted separately to reduce computation. Compare human and bot command rates and match outcomes.
+- Future terrain experiment: traversable hazardous zones that inflict configurable damage on particles. Test damage rates, route trade-offs and whether players and bots choose safer detours. The exact damage cadence and terrain representation remain open questions.
 
 ## Prototype scope
 

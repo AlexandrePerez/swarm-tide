@@ -33,7 +33,9 @@ The v0.3 tactical opponent is outside the authoritative engine. Every eight logi
 
 Tick scheduling, rate and speed are presentation-layer choices. The engine executes exactly one logical tick per step; it never consults a clock. The browser caps per-frame catch-up work to avoid long input stalls. Under load it may advance fewer ticks per real second. Replay uses recorded ticks rather than the browser scheduler.
 
-The current four-player bot selects the nearest live opposing swarm at each decision, evaluates local contacts against all opponents, and considers any hostile presence at a control point. This is the baseline for the [terrain-aware AI roadmap](docs/AI_ROADMAP.md).
+The legacy four-player Tactical AI selects the nearest live opposing swarm at each decision, evaluates local contacts against all opponents, and considers any hostile presence at a control point.
+
+The v0.9 Strategic AI builds walkable components within 8-by-8 blocks and connects them only at actual shared cardinal borders, recording passage width. A shared battlefield cache refreshes every 24 ticks and aggregates particle counts and health with influence propagated through graph neighborhoods. Weighted shortest routes account for passage width and relative enemy influence. A utility policy scores territorial races, defense, raids, enemy approaches, flanks, positioning and regrouping, with objective commitment and stalled-capture deferral. It plans at staggered 24-tick intervals and samples combat every eight ticks, using the existing outgoing and incoming direction weights to compare possible single targets. It estimates enemy target choice with a stable row-major tie order and keeps an exposure floor for adjacent enemy fighters. Terrain preprocessing is performed when the browser selects the new opponent mode. The authoritative engine and replay version remain 7; bots issue ordinary recorded target commands. See the [AI roadmap](docs/AI_ROADMAP.md).
 
 ## Performance and experiments
 

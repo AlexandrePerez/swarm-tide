@@ -18,6 +18,7 @@ pnpm build
 pnpm bench
 pnpm bench:combat
 pnpm bench:bot
+pnpm bench:ai
 pnpm bench:overflow
 pnpm exec playwright install
 pnpm test:e2e
@@ -41,6 +42,8 @@ Version 0.6 adds a four-player free-for-all in Battle setup. Total population an
 Version 0.7 adds **Overflow** in Movement & combat, with Off, Low, Medium and High settings. Crowded fighters can prefer open space or step temporarily away from their goal. Medium is the experimental sandbox default; the other movement settings remain independent. Compare the same seed with different pressure levels and reset between runs.
 
 Version 0.8 enables **Flank vulnerability** by default. A fighter receives 100%, 150% or 200% of the selected attack's damage when the hit comes from its front, side or rear. The setting is independent of directional attack strength and can be disabled. Imported version 1–6 replays retain their original rules.
+
+Version 0.9 selects **Strategic AI** by default. It plans routes and territorial objectives using terrain connectivity and local swarm influence, and evaluates both sides of directional combat. The earlier Tactical AI, Patrol and Manual modes remain selectable. See the [AI roadmap](docs/AI_ROADMAP.md) for benchmark results and limitations.
 
 ## Deployment
 

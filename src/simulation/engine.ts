@@ -1,6 +1,6 @@
 import { nextRandom, mix32 } from './random.ts';
 import { ENGINE_VERSION, SNAPSHOT_VERSION, PLAYER_IDS, integer, validateConfig, validatePoint } from './types.ts';
-import type { Config, LegacyConfig, VersionFiveConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
+import type { Config, LegacyConfig, VersionSixConfig, VersionFiveConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
 import { createTerrain, nearestWalkable, buildDistanceField, clearLine } from './terrain.ts';
 import { createControlPoints, samplePresence, advanceCapture, restoreControlPoint } from './control.ts';
 import type { ControlPoint } from './control.ts';
@@ -61,12 +61,13 @@ export class Simulation {
   private readonly pressureDelta?: Int16Array;
   private readonly nearWalls?: Uint8Array;
 
-  constructor(input: Config | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
+  constructor(input: Config | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
-    if (![1, 2, 3, 4, 5, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
+    if (![1, 2, 3, 4, 5, 6, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
     if (snapshot && snapshot.version !== this.engineVersion) throw new Error('Unsupported snapshot version');
     const config: Config = { ...input, playerCount: 'playerCount' in input ? input.playerCount : 2, attackRange: 'attackRange' in input ? input.attackRange : 1,
       directional: 'directional' in input ? input.directional : false,
+      flankVulnerability: 'flankVulnerability' in input ? input.flankVulnerability : false,
       overflow: 'overflow' in input ? input.overflow : 0,
       map: 'map' in input ? input.map : 'empty',
       controlPoints: 'controlPoints' in input ? input.controlPoints : false,
@@ -74,6 +75,8 @@ export class Simulation {
       captureTicks: 'captureTicks' in input ? input.captureTicks : 180,
       productionRate: 'productionRate' in input ? input.productionRate : 120 };
     validateConfig(config);
+    if (this.engineVersion < 7 && config.flankVulnerability) throw new Error('Old snapshots cannot use flank vulnerability');
+    if (snapshot && this.engineVersion >= 7 && !('flankVulnerability' in input)) throw new Error('Version-seven snapshots require flank vulnerability');
     if (this.engineVersion < 6 && config.overflow !== 0) throw new Error('Old snapshots cannot use overflow');
     if (snapshot && this.engineVersion >= 6 && !('overflow' in input)) throw new Error('Version-six snapshots require overflow');
     if (this.engineVersion < 5 && config.playerCount !== 2) throw new Error('Old snapshots require two players');
@@ -381,7 +384,7 @@ export class Simulation {
   }
 
   private combat(salt: number): void {
-    const { width, height, damage, regeneration, attackRange, directional } = this.config;
+    const { width, height, damage, regeneration, attackRange, directional, flankVulnerability } = this.config;
     const { healthScale, maxHealth, engaged, damageDealt } = this;
     engaged.fill(0); damageDealt.fill(0); this.damageReceived.fill(0);
     if (damage === 0 && regeneration === 0) return;
@@ -410,8 +413,16 @@ export class Simulation {
         }
       }
       if (enemy !== -1 && damage > 0) {
-        incoming[enemy] += damage * bestWeight;
-        if (this.incomingByPlayer) this.incomingByPlayer[player][enemy] += damage * bestWeight;
+        let force = damage * bestWeight;
+        if (flankVulnerability) {
+          const victimCell = positions[enemy];
+          const vx = victimCell % width, vy = Math.floor(victimCell / width);
+          const victimTarget = this.targets[this.playerOf(enemy)];
+          const vulnerability = flankDamageWeight(victimTarget.x - vx, victimTarget.y - vy, x - vx, y - vy);
+          force = Math.floor(force * vulnerability / 4);
+        }
+        incoming[enemy] += force;
+        if (this.incomingByPlayer) this.incomingByPlayer[player][enemy] += force;
         engaged[player]++;
       }
     }
@@ -487,14 +498,15 @@ export class Simulation {
   }
 
   snapshot(): Snapshot {
-    const { overflow, ...versionFiveConfig } = this.config;
+    const { flankVulnerability, ...versionSixConfig } = this.config;
+    const { overflow, ...versionFiveConfig } = versionSixConfig;
     const { playerCount, ...versionFourConfig } = versionFiveConfig;
     const { controlPoints, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
     const { map, ...versionTwoConfig } = versionThreeConfig;
     const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
     const config = this.engineVersion === 1 ? legacyConfig : this.engineVersion === 2 ? versionTwoConfig
       : this.engineVersion === 3 ? versionThreeConfig : this.engineVersion === 4 ? versionFourConfig
-        : this.engineVersion === 5 ? versionFiveConfig : { ...this.config };
+        : this.engineVersion === 5 ? versionFiveConfig : this.engineVersion === 6 ? versionSixConfig : { ...this.config };
     const points = this.engineVersion >= 4 ? { controlPoints: this.controlPoints.map(({ owner, challenger, progress, credit }) =>
       ({ owner, challenger, progress, credit })) } : {};
     return { version: this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, engineVersion: this.engineVersion, config,
@@ -503,7 +515,7 @@ export class Simulation {
   }
 
   static fromSnapshot(snapshot: Snapshot): Simulation {
-    if (![1, 2, 3, 4, 5, ENGINE_VERSION].includes(snapshot.engineVersion) ||
+    if (![1, 2, 3, 4, 5, 6, ENGINE_VERSION].includes(snapshot.engineVersion) ||
       snapshot.version !== snapshot.engineVersion) throw new Error('Unsupported snapshot version');
     return new Simulation(snapshot.config, snapshot);
   }
@@ -547,6 +559,7 @@ export class Simulation {
     if (this.engineVersion >= 4) ruleFields.push(Number(c.controlPoints), c.populationCap, c.captureTicks, c.productionRate);
     if (this.engineVersion >= 5) ruleFields.push(c.playerCount);
     if (this.engineVersion >= 6) ruleFields.push(c.overflow);
+    if (this.engineVersion >= 7) ruleFields.push(Number(c.flankVulnerability));
     for (const value of [this.engineVersion, this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, c.width, c.height, c.population, c.seed, c.neighbors,
       c.lateral, c.health, c.damage, c.regeneration, ...ruleFields, this.tick, this.randomState,
       ...this.targets.flatMap(target => [target.x, target.y])]) word(value);
@@ -566,4 +579,10 @@ export function attackWeight(tx: number, ty: number, dx: number, dy: number): nu
   if (dot > 0 && dot >= cross) return 4;
   if (dot >= -cross) return 2;
   return 1;
+}
+
+/** Incoming damage multiplier in quarters, using the defender's target-relative facing. */
+export function flankDamageWeight(tx: number, ty: number, dx: number, dy: number): number {
+  const facing = attackWeight(tx, ty, dx, dy);
+  return facing === 4 ? 4 : facing === 2 ? 6 : 8;
 }

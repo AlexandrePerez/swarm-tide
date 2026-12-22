@@ -49,13 +49,15 @@ describe('obstacle map', () => {
 
   it('blocks ranged damage across a wall and through a diagonal wall corner', () => {
     const walls = fixture(16, 12, [6 * 16 + 6, 6 * 16 + 9]);
+    const flankedWalls = Simulation.fromSnapshot({ ...walls.snapshot(), config: { ...walls.config, flankVulnerability: true } });
     const open = fixture(16, 12, [6 * 16 + 6, 6 * 16 + 9], 'empty');
     expect(walls.canAttackFrom(6, 4, 7, 3)).toBe(false);
     expect(walls.canAttackFrom(6, 6, 9, 6)).toBe(false);
     expect(walls.canAttackFrom(5, 6, 6, 6)).toBe(true);
-    walls.step(); open.step();
+    walls.step(); open.step(); flankedWalls.step();
     expect(walls.engaged).toEqual([0, 0]);
     expect(walls.damageDealt).toEqual([0, 0]);
+    expect(flankedWalls.damageDealt).toEqual([0, 0]);
     expect(open.engaged).toEqual([1, 1]);
     expect(open.damageDealt).toEqual([4, 4]);
   });

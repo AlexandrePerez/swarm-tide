@@ -71,7 +71,7 @@ describe('control points', () => {
     expect(restored.controlPoints[0].presence[0]).toBe(0);
   });
 
-  it('restores control progress and particle generation exactly and verifies a version-six replay', () => {
+  it('restores control progress and particle generation exactly and verifies a version-seven replay', () => {
     const sim = fixture();
     const recorder = new Recorder(sim);
     sim.step(); recorder.record([]);
@@ -82,7 +82,7 @@ describe('control points', () => {
     }
     expect(restored.snapshot()).toEqual(sim.snapshot());
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(6);
+    expect(replay.version).toBe(7);
     expect(verifyReplay(replay)).toBe(true);
   });
 

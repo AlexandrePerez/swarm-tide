@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Simulation, attackWeight } from '../src/simulation/engine.ts';
+import { Simulation, attackWeight, flankDamageWeight } from '../src/simulation/engine.ts';
 import { presetConfig } from '../src/simulation/types.ts';
 import type { Config, Point } from '../src/simulation/types.ts';
 import { Recorder, Playback, verifyReplay } from '../src/replay.ts';
@@ -51,6 +51,10 @@ describe('deterministic simulation', () => {
     expect(fingerprint(5)).toBe('4112f8b0');
     expect(fingerprint(5, 'empty', false, 4)).toBe('421670dc');
     expect(fingerprint(5, 'obstacles', true, 4)).toBe('d229238d');
+  });
+  it('preserves version-six fingerprints with overflow disabled and enabled', () => {
+    expect(fingerprint(6)).toBe('b89b01d0');
+    expect(fingerprint(6, 'obstacles', true, 4, 2)).toBe('a4b3c1ca');
   });
   it('moves towards the target and respects boundaries with four and eight neighbors', () => {
     for (const neighbors of [4, 8] as const) {
@@ -176,6 +180,38 @@ describe('deterministic simulation', () => {
     expect(battle.damageDealt).toEqual([4, 1]);
   });
 
+  it('applies incoming front, side and rear multipliers independently of attack direction', () => {
+    expect([flankDamageWeight(5, 0, 1, 0), flankDamageWeight(5, 0, 0, 1), flankDamageWeight(5, 0, -1, 0)]).toEqual([4, 6, 8]);
+    expect(flankDamageWeight(0, 0, 1, 0)).toBe(4);
+    const cases = [
+      { target: { x: 2, y: 2 }, blocker: 34, received: 4 },
+      { target: { x: 3, y: 1 }, blocker: 10, received: 6 },
+      { target: { x: 4, y: 2 }, blocker: 18, received: 8 },
+    ];
+    for (const { target, blocker, received } of cases) {
+      const positions = [16, 0, 17, blocker];
+      const targets: [Point, Point] = [{ x: 2, y: 2 }, target];
+      const config = { neighbors: 4 as const, damage: 1, health: 20 };
+      const off = fixture(positions, targets, config);
+      const on = fixture(positions, targets, { ...config, flankVulnerability: true });
+      off.step(); on.step();
+      expect(off.health[2]).toBe(76);
+      expect(on.health[2]).toBe(80 - received);
+      expect(on.engaged).toEqual(off.engaged);
+      expect(on.damageDealt[0]).toBe(received);
+    }
+  });
+
+  it('combines directional attack strength and rear vulnerability after selecting an enemy', () => {
+    const battle = fixture([15, 16], [{ x: 6, y: 2 }, { x: 6, y: 2 }],
+      { neighbors: 4, attackRange: 2, directional: true, flankVulnerability: true, damage: 1, health: 20 });
+    battle.step();
+    expect([...battle.positions]).toEqual([15, 17]);
+    expect([...battle.health]).toEqual([79, 72]);
+    expect(battle.damageDealt).toEqual([8, 1]);
+    expect(battle.engaged).toEqual([1, 1]);
+  });
+
   it('allows wide lateral detours around blocked forward cells without introducing collisions', () => {
     const targets: [Point, Point] = [{ x: 6, y: 3 }, { x: 6, y: 4 }];
     const strict = fixture([16, 17, 23, 34], targets, { neighbors: 4, lateral: 1 });
@@ -188,7 +224,7 @@ describe('deterministic simulation', () => {
   });
 
   it('restores current experimental rules and keeps version-one replay compatibility', () => {
-    const sim = new Simulation({ ...presetConfig(1000), attackRange: 3, directional: true, lateral: 2 });
+    const sim = new Simulation({ ...presetConfig(1000), attackRange: 3, directional: true, flankVulnerability: true, lateral: 2 });
     const recorder = new Recorder(sim);
     for (let t = 0; t < 180; t++) {
       const bot = scriptedCommand(t, sim.config);
@@ -196,7 +232,7 @@ describe('deterministic simulation', () => {
       sim.step(commands); recorder.record(commands);
     }
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(6);
+    expect(replay.version).toBe(7);
     expect(verifyReplay(replay)).toBe(true);
     const restored = Simulation.fromSnapshot(sim.snapshot());
     expect(restored.snapshot()).toEqual(sim.snapshot());

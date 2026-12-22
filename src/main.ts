@@ -5,6 +5,8 @@ import type { Config, PlayerId } from './simulation/types.ts';
 import { Recorder, Playback } from './replay.ts';
 import type { Replay } from './replay.ts';
 import { scriptedCommand, TacticalBot } from './bots.ts';
+import { StrategicBot } from './ai/strategic-bot.ts';
+import { battlefieldFor } from './ai/battlefield.ts';
 import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
@@ -16,6 +18,7 @@ const canvas = el<HTMLCanvasElement>('map');
 let sim = new Simulation(configFromForm());
 let recorder = new Recorder(sim);
 let tacticalBots = sim.players.map(player => new TacticalBot(player));
+let strategicBots = sim.players.map(player => new StrategicBot(player));
 let playback: Playback | undefined;
 let paused = false;
 let accumulator = 0;
@@ -62,7 +65,6 @@ function reset(): void {
   try {
     sim = new Simulation(configFromForm());
     recorder = new Recorder(sim);
-    tacticalBots = sim.players.map(player => new TacticalBot(player));
     playback = undefined;
     metrics = new Metrics(sim.config.playerCount);
     verification++;
@@ -167,7 +169,8 @@ function nextTick(): void {
   if (opponentMode !== 'manual') {
     for (const player of sim.players) {
       if (player === 0 || !sim.counts[player]) continue;
-      const bot = opponentMode === 'tactical' ? tacticalBots[player].command(sim) : scriptedCommand(sim.tick, sim.config, player);
+      const bot = opponentMode === 'strategic' ? strategicBots[player].command(sim)
+        : opponentMode === 'tactical' ? tacticalBots[player].command(sim) : scriptedCommand(sim.tick, sim.config, player);
       if (bot && !commands.some(command => command.playerId === player)) commands.push(bot);
     }
   }
@@ -224,6 +227,8 @@ function syncOpponent(): void {
   control.value = String(opponent.value === 'manual' && sim.players.includes(previous as PlayerId) ? previous : 0);
   control.disabled = opponent.value !== 'manual';
   tacticalBots = sim.players.map(player => new TacticalBot(player));
+  strategicBots = sim.players.map(player => new StrategicBot(player));
+  if (opponent.value === 'strategic' && !playback) battlefieldFor(sim);
   input.clear();
 }
 opponent.onchange = syncOpponent;

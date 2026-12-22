@@ -1,6 +1,7 @@
 import { Simulation } from '../src/simulation/engine.ts';
 import { presetConfig } from '../src/simulation/types.ts';
 import type { TargetCommand, PlayerCount } from '../src/simulation/types.ts';
+import { StrategicBot } from '../src/ai/strategic-bot.ts';
 
 export function commandsForTick(sim: Simulation, phaseLength = 100): TargetCommand[] {
   if (sim.tick % phaseLength !== 0) return [];
@@ -27,6 +28,19 @@ export function commandsForTick(sim: Simulation, phaseLength = 100): TargetComma
 export function benchmarkSimulation(population: number, damage = 1, playerCount: PlayerCount = 2, map: 'empty' | 'obstacles' = 'empty', controlPoints = false): Simulation {
   return new Simulation({ ...presetConfig(population), seed: 314159, damage, playerCount, map, controlPoints,
     populationCap: Math.min(100000, Math.floor(population * 1.4)) });
+}
+
+export function strategicFingerprint(): { hash: string; commands: TargetCommand[] } {
+  const sim = new Simulation({ ...presetConfig(1000), playerCount: 4, map: 'obstacles', controlPoints: true,
+    populationCap: 1400, directional: true, flankVulnerability: true, attackRange: 2, lateral: 2, overflow: 2 });
+  const bots = sim.players.map(player => new StrategicBot(player));
+  const commands: TargetCommand[] = [];
+  while (sim.tick < 240 && !sim.finished) {
+    const inputs = bots.flatMap(bot => bot.command(sim) ?? []);
+    commands.push(...inputs);
+    sim.step(inputs);
+  }
+  return { hash: sim.hash(), commands };
 }
 
 export function fingerprint(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 = 7, map: 'empty' | 'obstacles' = 'empty', controlPoints = false,

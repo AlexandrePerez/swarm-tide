@@ -9,7 +9,7 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Flanking sandbox v0.8</p></div></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div><h1>Swarm Tide</h1><p>Strategic AI sandbox v0.9</p></div></div>
         <div class="scoreboard" id="duel-scoreboard" aria-label="Swarm comparison">
           <span class="team-heading cyan">CYAN</span><span></span><span class="team-heading amber">AMBER</span>
           <strong class="population cyan" id="cyan-count">0</strong>
@@ -49,7 +49,7 @@
             <label>Capture (ticks)<input id="capture-ticks" type="number" min="1" max="3600" step="30" value="180" /></label>
             <label>Spawn / 60 ticks<input id="production-rate" type="number" min="0" max="6000" step="10" value="120" /></label>
             <label>Random seed<input id="seed" type="number" min="0" max="4294967295" value="1" step="1" /></label>
-            <label>Opponents<select id="opponent"><option value="tactical" selected>Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>
+            <label>Opponents<select id="opponent"><option value="strategic" selected>Strategic AI</option><option value="tactical">Tactical AI</option><option value="script">Patrol (easy)</option><option value="manual">Manual control</option></select></label>
             <label>Control<select id="controlled-player"><option value="0">Cyan swarm</option><option value="1">Amber swarm</option></select></label>
           </section>
           <section>

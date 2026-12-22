@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { fingerprint } from '../../scripts/scenario.ts';
+import { fingerprint, strategicFingerprint } from '../../scripts/scenario.ts';
 
 test('engine produces the same hash as Node', async ({ page }) => {
   const expected = fingerprint(7, 'obstacles', true, 4, 2, true);
@@ -10,13 +10,14 @@ test('engine produces the same hash as Node', async ({ page }) => {
   const expectedFour = fingerprint(5, 'obstacles', true, 4);
   const expectedFourOpen = fingerprint(5, 'empty', false, 4);
   const expectedOverflow = fingerprint(6, 'obstacles', true, 4, 2);
+  const expectedStrategic = strategicFingerprint();
   await page.goto('/tests/browser/harness.html');
   const actual = await page.evaluate(async () => {
     const url = '/scripts/scenario.ts';
     const scenario = await import(url);
-    return [scenario.fingerprint(7, 'obstacles', true, 4, 2, true), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4), scenario.fingerprint(6, 'obstacles', true, 4, 2)];
+    return [scenario.fingerprint(7, 'obstacles', true, 4, 2, true), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4), scenario.fingerprint(6, 'obstacles', true, 4, 2), scenario.strategicFingerprint()];
   });
-  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen, expectedOverflow]);
+  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen, expectedOverflow, expectedStrategic]);
 });
 
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
@@ -36,7 +37,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.locator('#opponent')).toHaveValue('tactical');
+  await expect(page.locator('#opponent')).toHaveValue('strategic');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#flank-vulnerability')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');

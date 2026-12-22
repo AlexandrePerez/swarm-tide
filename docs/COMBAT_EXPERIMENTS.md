@@ -35,3 +35,31 @@ This symmetric, moving-front workload increases participation with reach, but di
 The version-one owner replay still verifies as `a9a94f67` with 751 cyan survivors. The version-two experimental reference scenario hashes to `cc193de7`.
 
 Use the manual opponent mode to compare a flat front, concave, and retreat with matched population and settings. Track engaged attackers and damage asymmetry; verify performance on target phones before choosing defaults.
+
+## Flank vulnerability — v0.8
+
+The owner provided two version-four obstacle-map replays (4,017 and 4,101 ticks), each with 25k initial particles, attack range 1, health 20, damage 1, regeneration 1 and production 80. The first uses directional attack strength; the second disables it. Both end with Cyan eliminating Amber. When Cyan surrounds Amber against a wall, the narrow attack range still yields almost equal numbers of engaged particles on both sides. During ticks 3400–3599, replay 4017 averages 149 cyan and 151 amber attackers despite populations of 11,693 and 1,405. Replay 4101 averages 109 attackers each and 107.66 versus 106.50 damage per tick. The wall blocks attacks on its side.
+
+Flank vulnerability applies the local defender-facing multiplier after target selection. Front hits retain full damage; side hits receive 150%; rear hits receive 200%. The original attack-direction option is independent. The result is rounded down in quarter-health units per attack, retaining the existing simultaneous combat phases. Every player uses the same rule, and a defender at its own target receives frontal damage from any direction.
+
+Counterfactual tests restarted both replays at tick 3000 with identical recorded commands and the new flag enabled, keeping range 1 and the original directional setting. The original fingerprints were verified. These tests hold commands fixed and measure the outcome of that particular encirclement; adaptive opponents could behave differently.
+
+| Replay | Original end tick | Experimental end tick | Remaining duration reduction | Original mean damage cyan / amber | Experimental mean damage cyan / amber |
+|---|---:|---:|---:|---:|---:|
+| 4017 | 4017 | 3715 | 30% | 112.3 / 91.3 | 143.9 / 107.4 |
+| 4101 | 4101 | 3700 | 36% | 78.0 / 77.9 | 112.2 / 88.6 |
+
+The observed improvement motivates enabling the rule in the sandbox. The existing default range 2, directional combat and Overflow Medium remain selected. The headless preset leaves the experimental flag off for baseline comparisons. The option can be disabled to compare the effect on matched setups. Future tests should compare equal-strength flat fronts and open or wall-assisted encirclements, including four-player battles and real mobile-device performance.
+
+The implemented version-seven engine reproduced both counterfactual end ticks exactly (`43d5dac1` and `7b79b659`), and the original replays still verified as `5d56a92d` and `23a13bd6`.
+
+The extended `pnpm bench:combat` run on the Windows x64 Ryzen 7 2700X, Node 24.22.3, uses 25k fighters, 120 warm-up ticks and 240 timed ticks. The combined settings use range 2, directional combat and wide detours. Overflow is off in this benchmark.
+
+| Rules | Median (ms) | P95 (ms) | Engaged | Mean damage/tick |
+|---|---:|---:|---:|---:|
+| Baseline | 5.844 | 6.851 | 0.59% | 140.85 |
+| Flank vulnerability | 5.973 | 6.812 | 0.48% | 139.13 |
+| Combined | 9.309 | 10.037 | 0.83% | 164.41 |
+| Combined with flank vulnerability | 9.097 | 9.765 | 0.77% | 172.50 |
+
+The additional calculation runs only after a fighter has selected a valid enemy. These short desktop measurements show no material tick-time increase in the tested scenarios; combat evolution and timing variance affect individual runs. The benchmark excludes rendering and bot decisions. Physical mobile measurements are pending.

@@ -33,6 +33,7 @@ function configFromForm(): Config {
   el<HTMLInputElement>('population-cap').value = String(cap);
   return { ...base, playerCount: value('player-count') as Config['playerCount'], map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
     lateral: value('lateral'), overflow: value('overflow'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
+    flankVulnerability: value('flank-vulnerability') === 1,
     health: value('health'), damage: value('damage'), regeneration: value('regeneration'),
     controlPoints: value('control-mode') === 1, populationCap: cap,
     captureTicks: value('capture-ticks'), productionRate: value('production-rate') };
@@ -40,7 +41,7 @@ function configFromForm(): Config {
 function loadFormConfig(config: Readonly<Config>): void {
   const fields: Record<string, number> = {
     population: config.population, 'player-count': config.playerCount, seed: config.seed, neighbors: config.neighbors, lateral: config.lateral, overflow: config.overflow,
-    'attack-range': config.attackRange, directional: Number(config.directional), health: config.health,
+    'attack-range': config.attackRange, directional: Number(config.directional), 'flank-vulnerability': Number(config.flankVulnerability), health: config.health,
     damage: config.damage, regeneration: config.regeneration, 'control-mode': Number(config.controlPoints),
     'population-cap': config.populationCap, 'capture-ticks': config.captureTicks, 'production-rate': config.productionRate,
   };

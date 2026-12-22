@@ -46,6 +46,19 @@ describe('four-player free-for-all', () => {
     expect(battle.population).toBe(3);
   });
 
+  it('attributes amplified flank damage proportionally across multiple opponents', () => {
+    const sim = four({ width: 7, height: 5, population: 4, populationCap: 4, damage: 1, health: 2,
+      neighbors: 4, flankVulnerability: true });
+    const snapshot = sim.snapshot();
+    snapshot.positions = [17, 16, 18, 10];
+    snapshot.targets = [{ x: 4, y: 2 }, { x: 2, y: 2 }, { x: 4, y: 2 }, { x: 3, y: 1 }];
+    const battle = Simulation.fromSnapshot(snapshot);
+    battle.step();
+    expect(battle.counts).toEqual([0, 1, 1, 1]);
+    expect(battle.damageReceived[0]).toBe(8);
+    expect(battle.damageDealt).toEqual([4, 3, 2, 3]);
+  });
+
   it('captures, freezes contested progress, produces under a shared cap and neutralizes eliminated owners', () => {
     const sim = four({ width: 48, height: 30, population: 4, populationCap: 8,
       controlPoints: true, captureTicks: 2, productionRate: 60, damage: 0 });
@@ -81,7 +94,7 @@ describe('four-player free-for-all', () => {
   });
 
   it('records and restores four independent commands, including deterministic bots', () => {
-    const config = { map: 'obstacles' as const, controlPoints: true, populationCap: 1400, directional: true, attackRange: 2 as const };
+    const config = { map: 'obstacles' as const, controlPoints: true, populationCap: 1400, directional: true, flankVulnerability: true, attackRange: 2 as const };
     const a = four(config), b = four(config);
     const recorder = new Recorder(a);
     const botsA = a.players.map(player => new TacticalBot(player));
@@ -95,7 +108,7 @@ describe('four-player free-for-all', () => {
     }
     expect(a.snapshot()).toEqual(b.snapshot());
     const replay = recorder.finish(a);
-    expect(replay.version).toBe(6);
+    expect(replay.version).toBe(7);
     expect(verifyReplay(replay)).toBe(true);
     expect(new Set(replay.commands.map(command => command.playerId))).toEqual(new Set([0, 1, 2, 3]));
     const restored = Simulation.fromSnapshot(a.snapshot());

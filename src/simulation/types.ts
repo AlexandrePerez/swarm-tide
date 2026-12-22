@@ -1,5 +1,5 @@
-export const ENGINE_VERSION = 6;
-export const SNAPSHOT_VERSION = 6;
+export const ENGINE_VERSION = 7;
+export const SNAPSHOT_VERSION = 7;
 export const MAX_POPULATION = 100_000;
 
 export type PlayerId = 0 | 1 | 2 | 3;
@@ -19,6 +19,7 @@ export interface Config {
   overflow: number;
   attackRange: 1 | 2 | 3;
   directional: boolean;
+  flankVulnerability: boolean;
   health: number;
   damage: number;
   regeneration: number;
@@ -27,7 +28,8 @@ export interface Config {
   captureTicks: number;
   productionRate: number;
 }
-export type VersionFiveConfig = Omit<Config, 'overflow'>;
+export type VersionSixConfig = Omit<Config, 'flankVulnerability'>;
+export type VersionFiveConfig = Omit<VersionSixConfig, 'overflow'>;
 export type VersionFourConfig = Omit<VersionFiveConfig, 'playerCount'>;
 export type VersionThreeConfig = Omit<VersionFourConfig, 'controlPoints' | 'populationCap' | 'captureTicks' | 'productionRate'>;
 export type VersionTwoConfig = Omit<VersionThreeConfig, 'map'>;
@@ -43,7 +45,7 @@ export interface ControlPointState {
 export interface Snapshot {
   version: number;
   engineVersion: number;
-  config: Config | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig;
+  config: Config | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig;
   tick: number;
   randomState: number;
   targets: Point[];
@@ -59,7 +61,7 @@ export function presetConfig(population = 5000): Config {
   const index = POPULATIONS.findIndex(value => value >= population);
   const width = WIDTHS[index < 0 ? WIDTHS.length - 1 : index];
   return { playerCount: 2, width, height: width * 9 / 16, population, map: 'empty', seed: 1, neighbors: 8,
-    lateral: 0, overflow: 0, attackRange: 1, directional: false, health: 12, damage: 1, regeneration: 0,
+    lateral: 0, overflow: 0, attackRange: 1, directional: false, flankVulnerability: false, health: 12, damage: 1, regeneration: 0,
     controlPoints: false, populationCap: population, captureTicks: 180, productionRate: 120 };
 }
 
@@ -83,6 +85,7 @@ export function validateConfig(config: Config): void {
   integer(config.overflow, 0, 3, 'overflow pressure');
   integer(config.attackRange, 1, 3, 'attack range');
   if (typeof config.directional !== 'boolean') throw new Error('Invalid directional combat flag');
+  if (typeof config.flankVulnerability !== 'boolean') throw new Error('Invalid flank vulnerability flag');
   integer(config.health, 1, 65535, 'health');
   integer(config.damage, 0, 65535, 'damage');
   integer(config.regeneration, 0, 65535, 'regeneration');

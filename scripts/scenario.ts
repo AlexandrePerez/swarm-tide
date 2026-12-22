@@ -29,11 +29,12 @@ export function benchmarkSimulation(population: number, damage = 1, playerCount:
     populationCap: Math.min(100000, Math.floor(population * 1.4)) });
 }
 
-export function fingerprint(version: 1 | 2 | 3 | 4 | 5 | 6 = 6, map: 'empty' | 'obstacles' = 'empty', controlPoints = false,
-  playerCount: PlayerCount = 2, overflow = 0): string {
+export function fingerprint(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 = 7, map: 'empty' | 'obstacles' = 'empty', controlPoints = false,
+  playerCount: PlayerCount = 2, overflow = 0, flankVulnerability = false): string {
   const baseline = new Simulation({ ...benchmarkSimulation(5000).config, map: version >= 3 ? map : 'empty' });
   const initial = baseline.snapshot();
-  const { overflow: ignoredOverflow, ...versionFiveConfig } = baseline.config;
+  const { flankVulnerability: ignoredFlank, ...versionSixConfig } = baseline.config;
+  const { overflow: ignoredOverflow, ...versionFiveConfig } = versionSixConfig;
   const { playerCount: ignoredPlayers, ...versionFourConfig } = versionFiveConfig;
   const { controlPoints: ignoredControl, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
   const { map: ignoredMap, ...versionTwoConfig } = versionThreeConfig;
@@ -49,10 +50,13 @@ export function fingerprint(version: 1 | 2 | 3 | 4 | 5 | 6 = 6, map: 'empty' | '
           config: { ...versionThreeConfig, attackRange: 2, directional: true, lateral: 2 } })
         : (() => {
           const current = new Simulation({ ...baseline.config, map, controlPoints, populationCap: 7000,
-            attackRange: 2, directional: true, lateral: 2, playerCount: version === 4 ? 2 : playerCount, overflow: version === 6 ? overflow : 0 });
-          if (version === 6) return current;
+            attackRange: 2, directional: true, lateral: 2, playerCount: version === 4 ? 2 : playerCount, overflow: version >= 6 ? overflow : 0,
+            flankVulnerability: version === 7 && flankVulnerability });
+          if (version === 7) return current;
           const state = current.snapshot();
-          const { overflow: ignored, ...config } = current.config;
+          const { flankVulnerability: ignoredVulnerability, ...v6Config } = current.config;
+          if (version === 6) return Simulation.fromSnapshot({ ...state, version: 6, engineVersion: 6, config: v6Config });
+          const { overflow: ignored, ...config } = v6Config;
           if (version === 5) return Simulation.fromSnapshot({ ...state, version: 5, engineVersion: 5, config });
           const { playerCount: ignoredCount, ...oldConfig } = config;
           return Simulation.fromSnapshot({ ...state, version: 4, engineVersion: 4, config: oldConfig });

@@ -16,6 +16,8 @@ const variants: Array<[string, Partial<Config>]> = [
   ['directional', { directional: true }],
   ['wide-detours', { lateral: 2 }],
   ['combined', { attackRange: 2, directional: true, lateral: 2 }],
+  ['flank-vulnerability', { flankVulnerability: true }],
+  ['combined-flank-vulnerability', { attackRange: 2, directional: true, lateral: 2, flankVulnerability: true }],
 ];
 
 for (const [name, settings] of variants) {

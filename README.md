@@ -47,6 +47,8 @@ Version 0.9 selects **Strategic AI** by default. It plans routes and territorial
 
 ## Deployment
 
+The small label below the title shows the package version and GitHub Actions build number and attempt (for example, `v0.9.0 · build 10.1`). The deployment workflow assigns the build number automatically. Development servers display `dev`; production builds outside GitHub Actions display `local build`.
+
 In the repository's settings, open **Pages**, set the publishing source to **GitHub Actions**, and allow the default branch to deploy to the `github-pages` environment. The workflow tests and builds the site on pushes to `main`; it can also be started manually. Pull requests run the separate validation workflow.
 
 ## Documentation

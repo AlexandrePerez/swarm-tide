@@ -23,6 +23,8 @@ test('engine produces the same hash as Node', async ({ page }) => {
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Swarm Tide' })).toBeVisible();
+  await expect(page.locator('#build-label')).toBeVisible();
+  await expect(page.locator('#build-label')).toHaveText(/^v\d+\.\d+\.\d+ · dev$/);
   const map = page.locator('#map');
   await expect(map).toBeVisible();
   await expect(page.locator('#balance-fill')).toBeVisible();

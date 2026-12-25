@@ -45,9 +45,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .battlefield { padding: 10px 16px; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; background: radial-gradient(ellipse at center, #172c3c, #111b26 75%); }
 .arena { position: relative; width: min(100cqw, 177.777cqh); aspect-ratio: 16/9; border: 1px solid #466372; border-radius: 5px; overflow: hidden; background: #09131d; box-shadow: 0 12px 48px #07101866; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-.arena-caption { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; font-size: 10px; letter-spacing: .08em; color: #b7c8d3; font-weight: 650; }
+.arena > canvas { position: absolute; inset: 0; }
+.arena-caption { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; pointer-events: none; font-size: 10px; letter-spacing: .08em; color: #b7c8d3; font-weight: 650; }
+.arena-caption span { white-space: nowrap; }
 #mode-label { background: #20394a; padding: 4px 6px; border-radius: 4px; color: #a7e4ea; }
-.end-banner { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #172633ed; border: 1px solid #65869a; border-radius: 8px; padding: 16px 24px; font-size: 20px; color: #eef7fa; font-weight: 700; text-align: center; pointer-events: none; }
+.end-banner { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: max-content; max-width: calc(100% - 20px); background: #172633ed; border: 1px solid #65869a; border-radius: 8px; padding: 16px 24px; font-size: 20px; color: #eef7fa; font-weight: 700; text-align: center; pointer-events: none; }
 .settings { width: 285px; display: none; overflow-y: auto; padding: 15px 16px; background: #14212d; border-left: 1px solid var(--line); }
 .settings.open { display: block; }
 .settings-header { display: flex; justify-content: space-between; align-items: center; }
@@ -85,6 +87,47 @@ select, input[type=number] { width: 100%; min-width: 0; padding: 5px 7px; }
 .multi-bar { grid-column: 2 / -1; height: 6px; display: flex; overflow: hidden; border-radius: 3px; background: #293a4a; }
 .multi-bar span { height: 100%; transition: width .2s linear; }
 @media (max-width: 520px) { .multi-scoreboard { order: 3; min-width: 100%; max-width: none; } }
+
+/* Short landscape viewports are height-limited, including with browser controls visible. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #app {
+    display: grid;
+    grid-template: "battle controls" minmax(0, 1fr) "battle metrics" auto / minmax(0, 1fr) clamp(172px, 23vw, 224px);
+  }
+  #app > main { grid-area: battle; min-width: 0; }
+  .battlefield { padding: 4px; }
+  .topbar {
+    grid-area: controls; flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+    justify-content: flex-start; gap: 8px; padding: 8px; overflow-y: auto;
+    border-bottom: 0; border-left: 1px solid var(--line); background: #121e29;
+  }
+  .brand { flex: none; }
+  .brand-mark { display: none; }
+  .brand p { font-size: 10px; }
+  .topbar h1 { font-size: 14px; }
+  .scoreboard, .multi-scoreboard { order: 0; flex: none; min-width: 0; max-width: none; row-gap: 2px; column-gap: 4px; }
+  .scoreboard { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .multi-scoreboard { grid-template-columns: max-content repeat(4, minmax(0, 1fr)); }
+  .multi-scoreboard .team-heading { font-size: 8px; letter-spacing: 0; }
+  .multi-scoreboard strong { font-size: 9px; }
+  .population { font-size: 14px; }
+  .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .actions button { padding: 4px 1px; min-height: 36px; font-size: 11px; }
+  .metrics {
+    grid-area: metrics; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px 4px; padding: 6px 8px; border-left: 1px solid var(--line);
+  }
+  .metrics div { min-width: 0; }
+  .metrics span { font-size: 9px; }
+  .metrics strong { font-size: 10px; }
+  .metrics .checksum { grid-column: span 2; }
+  .metrics p { display: none; }
+  .settings {
+    position: fixed; right: env(safe-area-inset-right); top: env(safe-area-inset-top);
+    bottom: env(safe-area-inset-bottom); max-width: 90vw; z-index: 3; box-shadow: -10px 0 40px #0009;
+  }
+  .arena-caption { top: 5px; left: 5px; right: 5px; font-size: 9px; }
+}
 
 .map-editor {
   position: fixed; inset: 0; margin: 0; border: 0; background: #101923; color: inherit;

@@ -31,6 +31,7 @@ for (const [size, population] of cases) {
       for (let tick = 0; tick < 120; tick++) step();
       const tickMs: number[] = [];
       const frameMs: number[] = [];
+      const renderMs: number[] = [];
       let accumulator = 0;
       let previous = performance.now();
       for (let frame = 0; frame < 120; frame++) {
@@ -44,10 +45,13 @@ for (const [size, population] of cases) {
           step();
           if (frame >= 20) tickMs.push(performance.now() - before);
         }
+        const beforeRender = performance.now();
         renderer.render(sim);
+        if (frame >= 20) renderMs.push(performance.now() - beforeRender);
       }
       const seconds = frameMs.reduce((sum, duration) => sum + duration, 0) / 1000;
       return { size, population, prepareMs, samples: tickMs.length, p95Ms: percentile(tickMs, .95),
+        renderMedianMs: percentile(renderMs, .5), renderP95Ms: percentile(renderMs, .95),
         fps: frameMs.length / seconds, ticksPerSecond: tickMs.length / seconds, livePopulation: sim.population };
     }, { size, population });
 

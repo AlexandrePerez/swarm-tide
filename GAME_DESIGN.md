@@ -27,3 +27,10 @@
 ## Prototype scope
 
 Two or four swarms, collision, local combat, configurable rules, bot opponents, manual control, performance diagnostics and replays. The local map editor includes four landscape sizes, walls, player spawns, neutral control points, playtesting and JSON files. Shared map hosting, networking, campaign, advanced graphics, monetization, final licensing and full PWA integration are outside the current scope.
+
+## Proposed next iterations
+
+1. Establish a phone baseline. Run five-minute landscape playtests on Android and iOS, starting with Standard at 10k and Large at 25k, with four swarms and three strategic opponents. Record sustained ticks/s and FPS, tick p95 and input latency. Try XL at 50k as a stress case. Use the results to choose the mobile presets and simulation rate.
+2. Profile movement under congestion if Large misses the phone budget. Measure stuck, dispersed and wall-heavy swarms separately. Compare neighborhood scoring and reserved-slot scans against fixed-command replays before adopting any changes.
+3. Experiment with a configurable reaction delay and action rate cap for AI. Measure command frequency independently from planning cost. Compare fairness and territorial duel results on obstacle maps.
+4. Prototype damaging, traversable terrain in the editor. Test damage cadence, route choices and whether bots should detour. Settle the gameplay rule before versioning the map and replay formats for it.

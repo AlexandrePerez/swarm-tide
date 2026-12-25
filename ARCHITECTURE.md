@@ -43,6 +43,8 @@ Version 8 supports custom maps. Map files use a separate version-1 JSON format w
 
 Canvas 2D and a reusable pixel buffer provide the first rendering baseline. Record the simulation median/p95, FPS, input-to-application delay and memory where measurable at 1k, 5k, 10k, 25k, 50k and 100k particles. Test sustained workloads and actual mobile devices when available. Choose population and graphical quality based on measurements. Evaluate WebGL2, workers or Rust/WASM only if evidence warrants the complexity.
 
+The combat phase derives team masks on an 8 × 8 grid from the positions after movement. Checking each tile and its eight neighbors can reject attacks ending outside that area because the maximum reach is three cells. Potential targets still go through the exact reach, visibility and tie-breaking rules. Canvas rendering reuses the visible frame between simulation ticks and redraws after a reset, resize or device-pixel-ratio change. See the [profiling results](docs/BENCHMARKS.md).
+
 ## Future multiplayer
 
 Deterministic lockstep is a candidate. Investigate server coordination, WebSockets, input delays, latency, replay-compatible commands, desync detection, snapshot resynchronization, reconnection, cheating and authoritative verification. Networking is outside the first prototype.

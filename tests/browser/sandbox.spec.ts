@@ -67,6 +67,8 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('#opponent')).toHaveValue('strategic');
+  await expect(page.locator('#tick-rate')).toHaveValue('30');
+  await expect(page.locator('#speed')).toHaveValue('2');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#flank-vulnerability')).toHaveValue('1');
   await expect(page.locator('#lateral')).toHaveValue('2');

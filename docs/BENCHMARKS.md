@@ -149,3 +149,15 @@ Browser comparison uses three runs per case and reports the median of each run's
 | XL, 50k | 32.4 → 22.4 | 1.7 → 1.4 | 55.0 → 59.4 |
 
 The combat filter saves the most work while opposing swarms occupy distinct areas. The render savings depend on tick rate versus display cadence. These short desktop measurements leave physical phone performance, thermal behavior and dense mixed-swarm performance to measure.
+
+## Local frame budget — version 0.10.3
+
+The interactive desktop Chromium sandbox ran the XL benchmark map with 50,000 starting particles, a 70,000 cap, four swarms, three strategic bots and a 30 Hz base rate. Each run used an 844 × 290 viewport and recorded the seven one-second HUD windows after discarding the first two. The last row uses Chromium's 2× CPU slowdown. Each row is one matched before/after pair.
+
+| Speed / CPU setting | Minimum FPS before → after | Median FPS before → after | Median ticks/s before → after |
+|---|---:|---:|---:|
+| 2× / normal | 15 → 49 | 32 → 56 | 60 → 56 |
+| 4× / normal | 14 → 49 | 15 → 55 | 62 → 55 |
+| 4× / 2× slowdown | 7 → 28 | 8 → 28 | 30 → 28 |
+
+This comparison measures browser callback cadence and sequential simulation throughput on desktop. A sustained run on physical phones is still needed. The scheduler cannot interrupt an expensive individual tick.

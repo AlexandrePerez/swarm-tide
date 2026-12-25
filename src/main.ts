@@ -10,6 +10,7 @@ import { battlefieldFor } from './ai/battlefield.ts';
 import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
+import { LocalTickScheduler } from './local-tick-scheduler.ts';
 import { SWARM_NAMES, SWARM_COLORS } from './palette.ts';
 import { MapEditor } from './map-editor.ts';
 import { MAP_SIZES, populationIssue } from './simulation/custom-map.ts';
@@ -25,7 +26,7 @@ let tacticalBots = sim.players.map(player => new TacticalBot(player));
 let strategicBots = sim.players.map(player => new StrategicBot(player));
 let playback: Playback | undefined;
 let paused = false;
-let accumulator = 0;
+const scheduler = new LocalTickScheduler();
 let metrics = new Metrics(sim.config.playerCount);
 let lastFrame = performance.now();
 let verification = 0;
@@ -88,7 +89,7 @@ function syncMapControls(): void {
 }
 function setPaused(value: boolean): void {
   paused = value;
-  accumulator = 0;
+  scheduler.reset();
   el('pause').textContent = paused ? 'Resume' : 'Pause';
   el('mode-label').textContent = playback ? (paused ? 'REPLAY PAUSED' : 'REPLAY') : (paused ? 'PAUSED' : 'LIVE');
 }
@@ -212,19 +213,20 @@ function nextTick(): void {
   recorder.record(commands);
   if (sim.finished) setPaused(true);
 }
+function advanceLocalTick(): boolean {
+  const start = performance.now();
+  nextTick();
+  metrics.tick(performance.now() - start, sim.damageDealt.map(damage => damage / sim.healthScale));
+  return !paused;
+}
+
 function frame(now: number): void {
   const elapsed = Math.min(now - lastFrame, 250);
   lastFrame = now;
   if (editor.isOpen) { requestAnimationFrame(frame); return; }
   if (!paused) {
     const interval = 1000 / (value('tick-rate') * value('speed'));
-    accumulator = Math.min(accumulator + elapsed, interval * 5);
-    while (!paused && accumulator >= interval) {
-      accumulator -= interval;
-      const start = performance.now();
-      nextTick();
-      metrics.tick(performance.now() - start, sim.damageDealt.map(damage => damage / sim.healthScale));
-    }
+    scheduler.advanceFrame(elapsed, interval, advanceLocalTick);
   }
   renderer.render(sim);
   if (metrics.frame(now)) {
@@ -271,6 +273,7 @@ el('pause').onclick = () => {
 };
 el('reset').onclick = reset;
 el('apply').onclick = reset;
+el('tick-rate').onchange = el('speed').onchange = () => scheduler.reset();
 const opponent = el<HTMLSelectElement>('opponent');
 function syncOpponent(): void {
   const control = el<HTMLSelectElement>('controlled-player');

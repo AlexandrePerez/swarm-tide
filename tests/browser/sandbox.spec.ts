@@ -1,6 +1,32 @@
 import { test, expect } from '@playwright/test';
 import { customMapFingerprint, fingerprint, strategicFingerprint } from '../../scripts/scenario.ts';
 
+test('redraws a static battle after resize or after replacing the simulation', async ({ page }) => {
+  await page.goto('/tests/browser/harness.html');
+  const result = await page.evaluate(async () => {
+    const [scenario, rendering] = await Promise.all(['/scripts/scenario.ts', '/src/renderer.ts'].map(url => import(url)));
+    const canvas = document.querySelector('canvas')!;
+    const context = canvas.getContext('2d', { alpha: false })!;
+    const original = context.drawImage.bind(context) as typeof context.drawImage;
+    let draws = 0;
+    context.drawImage = ((...args: Parameters<typeof original>) => { draws++; original(...args); }) as typeof original;
+    const renderer = new rendering.Renderer(canvas);
+    const sim = scenario.benchmarkSimulation(1000);
+    renderer.render(sim);
+    renderer.render(sim);
+    const sameTick = draws;
+    sim.step();
+    renderer.render(sim);
+    const advanced = draws;
+    canvas.style.width = '320px';
+    renderer.render(sim);
+    const resized = draws;
+    renderer.render(scenario.benchmarkSimulation(1000));
+    return [sameTick, advanced, resized, draws];
+  });
+  expect(result).toEqual([1, 2, 3, 4]);
+});
+
 test('engine produces the same hash as Node', async ({ page }) => {
   const expected = fingerprint(7, 'obstacles', true, 4, 2, true);
   const expectedCustom = customMapFingerprint();

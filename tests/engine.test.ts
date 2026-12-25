@@ -92,6 +92,14 @@ describe('deterministic simulation', () => {
     invariants(sim);
   });
 
+  it('finds attack targets across diagonally adjacent combat tiles', () => {
+    const sim = fixture([7 * 17 + 7, 8 * 17 + 8], [{ x: 7, y: 7 }, { x: 8, y: 8 }],
+      { width: 17, height: 17, damage: 2, attackRange: 2 });
+    sim.step();
+    expect(sim.engaged).toEqual([1, 1]);
+    expect(sim.damageDealt).toEqual([8, 8]);
+  });
+
   it('accumulates local attacks from multiple neighbors and regenerates only undamaged fighters', () => {
     const sim = fixture([7, 9, 8, 34], [{ x: 1, y: 1 }, { x: 6, y: 4 }],
       { neighbors: 4, damage: 2, health: 6, regeneration: 1 });

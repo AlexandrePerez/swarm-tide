@@ -10,6 +10,9 @@ import { parseMap, scaleZone, spawnCells, zoneCenter } from './custom-map.ts';
 const DX = [1, 0, -1, 0, 1, -1, -1, 1];
 const DY = [0, 1, 0, -1, 1, 1, -1, -1];
 type AttackOffset = { dx: number; dy: number; distance: number };
+// An attack reaches at most one neighboring tile, including diagonals.
+const COMBAT_TILE_SHIFT = 3;
+const COMBAT_TILE_SIZE = 1 << COMBAT_TILE_SHIFT;
 // Preserve the version-one cardinal tie order. Larger radii extend it in a fixed order.
 const ATTACK_OFFSETS: AttackOffset[][] = [[], DX.slice(0, 4).map((dx, i) => ({ dx, dy: DY[i], distance: 1 }))];
 for (let radius = 2; radius <= 3; radius++) {
@@ -61,6 +64,9 @@ export class Simulation {
   private readonly pressureCache?: Uint8Array[];
   private readonly pressureDelta?: Int16Array;
   private readonly nearWalls?: Uint8Array;
+  private readonly combatTileStride: number;
+  private readonly combatTiles: Uint8Array;
+  private readonly nearbyCombatTeams: Uint8Array;
 
   constructor(input: Config | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
@@ -145,6 +151,10 @@ export class Simulation {
     this.winners = new Int32Array(width * height).fill(-1);
     this.priorities = new Uint32Array(slots);
     this.incoming = new Uint32Array(slots);
+    this.combatTileStride = Math.ceil(width / COMBAT_TILE_SIZE) + 2;
+    const paddedTileCount = this.combatTileStride * (Math.ceil(height / COMBAT_TILE_SIZE) + 2);
+    this.combatTiles = new Uint8Array(paddedTileCount);
+    this.nearbyCombatTeams = new Uint8Array(paddedTileCount);
     this.randomState = seed || 0x6d2b79f5;
     const customMap = config.customMap;
     const zones = customMap ? customMap.spawns.map(zone => scaleZone(zone!, customMap.size)) : undefined;
@@ -402,6 +412,31 @@ export class Simulation {
     // Cells occupied at the start were never eligible; each destination had at most one winner.
   }
 
+  /** Reject tiles without potential targets before checking exact range and wall visibility. */
+  private prepareCombatTiles(): void {
+    const { width } = this.config;
+    const { combatTiles: tiles, nearbyCombatTeams: nearby, combatTileStride: stride, positions } = this;
+    tiles.fill(0);
+    for (const player of this.players) {
+      const team = 1 << player;
+      for (let id = this.playerStart(player), end = this.playerEnd(player); id < end; id++) {
+        const cell = positions[id];
+        if (cell < 0) continue;
+        const row = (Math.floor(cell / width) >> COMBAT_TILE_SHIFT) + 1;
+        const column = ((cell % width) >> COMBAT_TILE_SHIFT) + 1;
+        tiles[row * stride + column] |= team;
+      }
+    }
+    // Padded rows and columns let the same neighborhood query work at the map edges.
+    for (let row = stride; row < tiles.length - stride; row += stride) {
+      for (let i = row + 1; i < row + stride - 1; i++) {
+        nearby[i] = tiles[i - stride - 1] | tiles[i - stride] | tiles[i - stride + 1] |
+          tiles[i - 1] | tiles[i] | tiles[i + 1] |
+          tiles[i + stride - 1] | tiles[i + stride] | tiles[i + stride + 1];
+      }
+    }
+  }
+
   private combat(salt: number): void {
     const { width, height, damage, regeneration, attackRange, directional, flankVulnerability } = this.config;
     const { healthScale, maxHealth, engaged, damageDealt } = this;
@@ -410,11 +445,14 @@ export class Simulation {
     const { positions, health, occupancy, incoming } = this;
     const offsets = ATTACK_OFFSETS[attackRange];
     const count = offsets.length;
+    this.prepareCombatTiles();
     for (let id = 0; id < positions.length; id++) {
       const cell = positions[id];
       if (cell === -1) continue;
       const x = cell % width, y = Math.floor(cell / width);
       const player = this.playerOf(id);
+      const tile = ((y >> COMBAT_TILE_SHIFT) + 1) * this.combatTileStride + (x >> COMBAT_TILE_SHIFT) + 1;
+      if ((this.nearbyCombatTeams[tile] & ~(1 << player)) === 0) continue;
       const target = this.targets[player];
       const offset = mix32(salt ^ id ^ 0xa5a5a5a5) % count;
       let enemy = -1, bestScore = Number.MAX_SAFE_INTEGER, bestWeight = 0, bestRange = Number.MAX_SAFE_INTEGER;

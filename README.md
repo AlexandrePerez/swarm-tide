@@ -19,6 +19,7 @@ pnpm bench
 pnpm bench:combat
 pnpm bench:bot
 pnpm bench:ai
+pnpm bench:profile
 pnpm bench:overflow
 pnpm exec playwright install
 pnpm test:e2e

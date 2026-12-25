@@ -7,6 +7,9 @@ export class Renderer {
   private readonly pixelContext: CanvasRenderingContext2D;
   private readonly context: CanvasRenderingContext2D;
   private image: ImageData | undefined;
+  private lastSimulation?: Simulation;
+  private lastTick = -1;
+  private lastPixelRatio = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.context = canvas.getContext('2d', { alpha: false })!;
@@ -15,6 +18,12 @@ export class Renderer {
   }
 
   render(sim: Simulation): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const displayWidth = Math.max(1, Math.round(rect.width * dpr));
+    const displayHeight = Math.max(1, Math.round(rect.height * dpr));
+    const resized = this.canvas.width !== displayWidth || this.canvas.height !== displayHeight;
+    if (!resized && this.lastSimulation === sim && this.lastTick === sim.tick && this.lastPixelRatio === dpr) return;
     const { width, height } = sim.config;
     const maxHealth = sim.maxHealth;
     if (!this.image || this.image.width !== width || this.image.height !== height) {
@@ -43,11 +52,7 @@ export class Renderer {
       data[index + 3] = 255;
     }
     this.pixelContext.putImageData(image, 0, 0);
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const displayWidth = Math.max(1, Math.round(rect.width * dpr));
-    const displayHeight = Math.max(1, Math.round(rect.height * dpr));
-    if (this.canvas.width !== displayWidth || this.canvas.height !== displayHeight) {
+    if (resized) {
       this.canvas.width = displayWidth;
       this.canvas.height = displayHeight;
     }
@@ -108,5 +113,8 @@ export class Renderer {
       ctx.lineWidth = 1.5 * dpr;
       ctx.stroke();
     });
+    this.lastSimulation = sim;
+    this.lastTick = sim.tick;
+    this.lastPixelRatio = dpr;
   }
 }

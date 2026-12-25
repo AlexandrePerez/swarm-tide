@@ -131,3 +131,21 @@ Run `pnpm bench:browser custom-map.bench.ts`. Measured on Windows x64, Ryzen 7 2
 Different map sizes change when and where swarms meet, so these runs compare complete workloads at the same starting population. The XL 50k case approaches the 33.3 ms tick budget and has lower animation cadence. These are short desktop measurements. To compare on an Android phone and on an iPhone, set 30 Hz and 1× speed, play for five minutes and record tick p95, frame rate, input delay and changes after warm-up. Sustained performance, thermals and physical-device input remain unmeasured.
 
 Validation passed locally with 52 unit tests, 16 browser tests, seven benchmark scenarios, TypeScript and a Vite production build. Browser tests preserve v1–v7 reference behavior and compare the custom-map fingerprint against Node in Chromium, Firefox, WebKit and landscape touch emulation.
+
+## Profiling pass — version 0.10.1
+
+Run `pnpm bench:profile` for fixed-tick Node timings and `pnpm bench:profile --sample` for the CPU sample breakdown. The script runs 360 ticks per case and measures the last 240. The baselines were measured with the same script before changing the engine. With XL and 50k particles, initial self samples were 48.5% combat, 42.3% movement and 6.2% pressure construction. After the combat filter, they were 13.9% combat, 2.8% mask construction, 67.8% movement and 10.2% pressure construction. These proportions come from separate profiling runs.
+
+| Case | Node tick + AI p95 before → after (ms) | Final hash in both runs |
+|---|---:|---|
+| Large, 25k | 15.23 → 11.57 | `8772d7af` |
+| XL, 50k | 29.80 → 18.69 | `87eeef9c` |
+
+Browser comparison uses three runs per case and reports the median of each run's result. Reproduce with `pnpm bench:browser custom-map.bench.ts --grep 'large.*25000|xl.*50000' --repeat-each=3`. Both versions used the same Windows desktop and 30 Hz scheduler. Render times measure the JavaScript call, including calls that reuse the visible frame.
+
+| Case | Browser tick + AI p95 (ms) | Render JS median (ms) | Animation FPS |
+|---|---:|---:|---:|
+| Large, 25k | 18.0 → 10.6 | 0.9 → 0.1 | 60.0 → 60.0 |
+| XL, 50k | 32.4 → 22.4 | 1.7 → 1.4 | 55.0 → 59.4 |
+
+The combat filter saves the most work while opposing swarms occupy distinct areas. The render savings depend on tick rate versus display cadence. These short desktop measurements leave physical phone performance, thermal behavior and dense mixed-swarm performance to measure.

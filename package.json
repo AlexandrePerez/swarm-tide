@@ -1,6 +1,6 @@
 {
   "name": "swarm-tide",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
@@ -15,6 +15,7 @@
     "bench:combat": "node --experimental-strip-types scripts/combat-experiment.ts",
     "bench:bot": "node --experimental-strip-types scripts/bot-experiment.ts",
     "bench:ai": "node --experimental-strip-types scripts/strategic-experiment.ts",
+    "bench:profile": "node --experimental-strip-types scripts/profile-performance.ts",
     "bench:overflow": "node --experimental-strip-types scripts/overflow-experiment.ts",
     "bench:browser": "playwright test --config playwright.benchmark.config.ts"
   },

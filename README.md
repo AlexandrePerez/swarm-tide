@@ -59,6 +59,8 @@ Map size stays fixed when changing the particle count. On a phone, use landscape
 
 On short landscape screens, scores, battle controls and diagnostics sit beside the battlefield. The full 16:9 map fits the available space, and opening settings keeps its size.
 
+Solo play defaults to 30 Hz at 2× speed, targeting 60 ticks per second. During a heavy match, the browser may yield to rendering before processing the next tick. **Ticks/s** shows the actual simulation cadence.
+
 ## Deployment
 
 The small label below the title shows the package version and GitHub Actions build number and attempt (for example, `v0.9.0 · build 10.1`). The deployment workflow assigns the build number automatically. Development servers display `dev`; production builds outside GitHub Actions display `local build`.

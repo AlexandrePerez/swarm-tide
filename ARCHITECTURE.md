@@ -31,7 +31,7 @@ Version 7 adds the flank vulnerability flag to configuration, snapshots and hash
 
 The v0.3 tactical opponent is outside the authoritative engine. Every eight logical ticks it evaluates the visible swarm geometry, local contact directions and recent actual damage exchanges. Its only output is a regular target command. Its internal decision state is discarded when starting a new game; replays use recorded commands and their original engine version. Tactical contact sampling respects terrain blocking, and requested targets are snapped to walkable cells. With control points enabled, the bot pursues available capture zones or defends threatened owned zones when outside local combat. Sampling is deterministic and bounded to avoid full simulation lookahead on mobile.
 
-Tick scheduling, rate and speed are presentation-layer choices. The engine executes exactly one logical tick per step; it never consults a clock. The browser caps per-frame catch-up work to avoid long input stalls. Under load it may advance fewer ticks per real second. Replay uses recorded ticks rather than the browser scheduler.
+The engine advances one logical tick for each batch of tick-indexed commands. The browser's local scheduler converts elapsed time into tick opportunities at the selected rate and speed. It keeps up to five ticks of elapsed-time debt. Each frame allows the first due tick to finish, then starts another only if the longest tick measured in the batch fits within an 8 ms soft budget. Under load, the local clock advances more slowly. Tick indices and recorded commands remain consecutive, and replay verification drives steps directly from the recording.
 
 The legacy four-player Tactical AI selects the nearest live opposing swarm at each decision, evaluates local contacts against all opponents, and considers any hostile presence at a control point.
 
@@ -48,3 +48,5 @@ The combat phase derives team masks on an 8 × 8 grid from the positions after m
 ## Future multiplayer
 
 Deterministic lockstep is a candidate. Investigate server coordination, WebSockets, input delays, latency, replay-compatible commands, desync detection, snapshot resynchronization, reconnection, cheating and authoritative verification. Networking is outside the first prototype.
+
+A future online session owns match cadence and determines when the command batch for the next tick is ready. It can drive the same simulation interface independently of the solo scheduler. Rendering may present the latest completed state while simulation catches up. The solo clock's pause, speed and elapsed-time debt rules apply to local play. An online client must process committed ticks in order or resynchronize from an authoritative snapshot.

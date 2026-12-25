@@ -1,10 +1,20 @@
 import type { Config, Point } from './types.ts';
+import { EDITOR_WIDTH, scaleZone } from './custom-map.ts';
 
 /** Symmetric, resolution-independent walls with connected routes above, below and between them. */
-export function createTerrain(config: Config): Uint8Array {
+export function createTerrain(config: Pick<Config, 'width' | 'height' | 'map' | 'customMap'>): Uint8Array {
   const { width, height, map } = config;
   const terrain = new Uint8Array(width * height);
   if (map === 'empty') return terrain;
+  if (map === 'custom' && config.customMap) {
+    for (const cell of config.customMap.walls) {
+      const zone = scaleZone({ x: cell % EDITOR_WIDTH, y: Math.floor(cell / EDITOR_WIDTH), width: 1, height: 1 }, config.customMap.size);
+      for (let y = zone.y; y < zone.y + zone.height; y++) {
+        terrain.fill(1, y * width + zone.x, y * width + zone.x + zone.width);
+      }
+    }
+    return terrain;
+  }
   for (let y = 0; y < height; y++) {
     const vertical = Math.abs(2 * y + 1 - height) * 100;
     for (let x = 0; x < width; x++) {

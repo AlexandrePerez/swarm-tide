@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { fingerprint, strategicFingerprint } from '../../scripts/scenario.ts';
+import { customMapFingerprint, fingerprint, strategicFingerprint } from '../../scripts/scenario.ts';
 
 test('engine produces the same hash as Node', async ({ page }) => {
   const expected = fingerprint(7, 'obstacles', true, 4, 2, true);
+  const expectedCustom = customMapFingerprint();
   const expectedLegacy = fingerprint(1);
   const expectedVersionTwo = fingerprint(2);
   const expectedObstacles = fingerprint(3, 'obstacles');
@@ -15,9 +16,9 @@ test('engine produces the same hash as Node', async ({ page }) => {
   const actual = await page.evaluate(async () => {
     const url = '/scripts/scenario.ts';
     const scenario = await import(url);
-    return [scenario.fingerprint(7, 'obstacles', true, 4, 2, true), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4), scenario.fingerprint(6, 'obstacles', true, 4, 2), scenario.strategicFingerprint()];
+    return [scenario.fingerprint(7, 'obstacles', true, 4, 2, true), scenario.fingerprint(1), scenario.fingerprint(2), scenario.fingerprint(3, 'obstacles'), scenario.fingerprint(4, 'obstacles', true), scenario.fingerprint(5, 'obstacles', true, 4), scenario.fingerprint(5, 'empty', false, 4), scenario.fingerprint(6, 'obstacles', true, 4, 2), scenario.strategicFingerprint(), scenario.customMapFingerprint()];
   });
-  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen, expectedOverflow, expectedStrategic]);
+  expect(actual).toEqual([expected, expectedLegacy, expectedVersionTwo, expectedObstacles, expectedControl, expectedFour, expectedFourOpen, expectedOverflow, expectedStrategic, expectedCustom]);
 });
 
 test('interactive sandbox supports controls and verifies a recorded run', async ({ page, isMobile }, testInfo) => {
@@ -38,7 +39,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
   await expect(page.locator('#tick-count')).not.toHaveText('TICK 0');
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('#opponent')).toHaveValue('strategic');
   await expect(page.locator('#directional')).toHaveValue('1');
   await expect(page.locator('#flank-vulnerability')).toHaveValue('1');
@@ -80,7 +81,7 @@ test('interactive sandbox supports controls and verifies a recorded run', async 
 
 test('four-player setup supports touch or mouse and replay import', async ({ page, isMobile }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#population').selectOption('1000');
   await page.locator('#player-count').selectOption('4');
   await page.locator('#population-cap').fill('1400');

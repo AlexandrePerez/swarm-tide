@@ -42,6 +42,7 @@
           <section>
             <h3>Battle setup</h3>
             <label>Map<select id="map-select"><option value="empty">Empty arena</option><option value="obstacles" selected>Three gates</option></select></label>
+            <button id="open-map-editor" type="button" class="wide">Map editor</button>
             <label>Players<select id="player-count"><option value="2" selected>2 players</option><option value="4">4 players</option></select></label>
             <label>Total population<select id="population"><option>1000</option><option>5000</option><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
             <label>Control points<select id="control-mode"><option value="0">Off</option><option value="1" selected>On</option></select></label>
@@ -90,6 +91,37 @@
         <p>Tap or drag to steer</p>
       </footer>
     </div>
+    <dialog id="map-editor" class="map-editor" aria-labelledby="map-editor-title">
+      <header class="editor-header">
+        <h2 id="map-editor-title">Map editor</h2>
+        <button id="editor-close" type="button">Back to battle</button>
+      </header>
+      <div class="editor-workspace">
+        <div class="editor-preview"><div class="editor-arena">
+          <canvas id="editor-canvas" width="640" height="360" aria-label="Map grid. Use the selected tool to draw."></canvas>
+        </div></div>
+        <div class="editor-controls">
+          <label>Name <input id="editor-name" type="text" maxlength="64" /></label>
+          <label>Size <select id="editor-size"></select></label>
+          <label>Swarms <select id="editor-players"><option value="2">Two</option><option value="4">Four</option></select></label>
+          <label>Tool <select id="editor-tool"><option value="wall">Paint walls</option><option value="erase">Erase walls / points</option><option value="point">Place control point</option></select></label>
+          <div class="editor-buttons">
+            <button id="editor-undo" type="button">Undo</button>
+            <button id="editor-redo" type="button">Redo</button>
+          </div>
+          <label>Particles <select id="editor-population"></select></label>
+          <button id="editor-play" type="button" class="primary wide">Playtest</button>
+          <div class="editor-buttons">
+            <button id="editor-import" type="button">Import map</button>
+            <button id="editor-export" type="button">Export map</button>
+            <button id="editor-new" type="button">Blank map</button>
+            <button id="editor-template" type="button">Copy Three gates</button>
+          </div>
+          <input id="editor-file" type="file" accept=".json,application/json" hidden />
+        </div>
+      </div>
+      <p id="editor-status" class="editor-status" role="status"></p>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

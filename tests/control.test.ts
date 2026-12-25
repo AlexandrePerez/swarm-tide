@@ -82,7 +82,7 @@ describe('control points', () => {
     }
     expect(restored.snapshot()).toEqual(sim.snapshot());
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(7);
+    expect(replay.version).toBe(8);
     expect(verifyReplay(replay)).toBe(true);
   });
 

@@ -1,11 +1,15 @@
-export const ENGINE_VERSION = 7;
-export const SNAPSHOT_VERSION = 7;
+import { MAP_SIZES, populationIssue } from './custom-map.ts';
+import type { MapDefinition } from './custom-map.ts';
+
+export const ENGINE_VERSION = 8;
+export const SNAPSHOT_VERSION = 8;
+export const SUPPORTED_ENGINE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, ENGINE_VERSION];
 export const MAX_POPULATION = 100_000;
 
 export type PlayerId = 0 | 1 | 2 | 3;
 export type PlayerCount = 2 | 4;
 export const PLAYER_IDS = [0, 1, 2, 3] as const;
-export type MapId = 'empty' | 'obstacles';
+export type MapId = 'empty' | 'obstacles' | 'custom';
 export interface Point { x: number; y: number }
 export interface Config {
   playerCount: PlayerCount;
@@ -13,6 +17,7 @@ export interface Config {
   height: number;
   population: number;
   map: MapId;
+  customMap?: MapDefinition;
   seed: number;
   neighbors: 4 | 8;
   lateral: number;
@@ -28,7 +33,8 @@ export interface Config {
   captureTicks: number;
   productionRate: number;
 }
-export type VersionSixConfig = Omit<Config, 'flankVulnerability'>;
+export type VersionSevenConfig = Omit<Config, 'customMap' | 'map'> & { map: Exclude<MapId, 'custom'> };
+export type VersionSixConfig = Omit<VersionSevenConfig, 'flankVulnerability'>;
 export type VersionFiveConfig = Omit<VersionSixConfig, 'overflow'>;
 export type VersionFourConfig = Omit<VersionFiveConfig, 'playerCount'>;
 export type VersionThreeConfig = Omit<VersionFourConfig, 'controlPoints' | 'populationCap' | 'captureTicks' | 'productionRate'>;
@@ -45,7 +51,7 @@ export interface ControlPointState {
 export interface Snapshot {
   version: number;
   engineVersion: number;
-  config: Config | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig;
+  config: Config | VersionSevenConfig | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig;
   tick: number;
   randomState: number;
   targets: Point[];
@@ -77,7 +83,18 @@ export function validateConfig(config: Config): void {
   if (config.playerCount !== 2 && config.playerCount !== 4) throw new Error('Invalid player count');
   if (config.playerCount === 4 && config.height < 2) throw new Error('Four-player map is too small');
   integer(config.population, config.playerCount, Math.min(MAX_POPULATION, 2 * Math.floor(config.width / 2) * config.height), 'population');
-  if (config.map !== 'empty' && config.map !== 'obstacles') throw new Error('Invalid map');
+  if (config.map !== 'empty' && config.map !== 'obstacles' && config.map !== 'custom') throw new Error('Invalid map');
+  if (config.map === 'custom') {
+    const map = config.customMap;
+    if (!map || !Object.hasOwn(MAP_SIZES, map.size)) throw new Error('Missing or invalid custom map');
+    const size = MAP_SIZES[map.size];
+    if (config.width !== size.width || config.height !== size.height || config.playerCount !== map.playerCount) {
+      throw new Error('Custom map dimensions or player count do not match the configuration');
+    }
+    const issue = populationIssue(map, config.population);
+    if (issue) throw new Error(issue.message);
+    if (config.controlPoints && map.points.length === 0) throw new Error('The custom map has no control points');
+  } else if (config.customMap !== undefined) throw new Error('Unexpected custom map');
   if (config.map === 'obstacles' && (config.width < 16 || config.height < 12)) throw new Error('Obstacle map is too small');
   integer(config.seed, 0, 0xffffffff, 'seed');
   if (config.neighbors !== 4 && config.neighbors !== 8) throw new Error('Invalid neighbors');

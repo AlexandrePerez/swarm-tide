@@ -232,7 +232,7 @@ describe('deterministic simulation', () => {
       sim.step(commands); recorder.record(commands);
     }
     const replay = recorder.finish(sim);
-    expect(replay.version).toBe(7);
+    expect(replay.version).toBe(8);
     expect(verifyReplay(replay)).toBe(true);
     const restored = Simulation.fromSnapshot(sim.snapshot());
     expect(restored.snapshot()).toEqual(sim.snapshot());

@@ -11,10 +11,14 @@ import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
 import { SWARM_NAMES, SWARM_COLORS } from './palette.ts';
+import { MapEditor } from './map-editor.ts';
+import { MAP_SIZES, populationIssue } from './simulation/custom-map.ts';
+import type { MapDefinition } from './simulation/custom-map.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const value = (id: string) => Number(el<HTMLInputElement>(id).value);
 const canvas = el<HTMLCanvasElement>('map');
+let customMap: MapDefinition | undefined;
 let sim = new Simulation(configFromForm());
 let recorder = new Recorder(sim);
 let tacticalBots = sim.players.map(player => new TacticalBot(player));
@@ -30,15 +34,22 @@ const input = new Input(canvas, () => sim.config, () => value('controlled-player
 const message = (text: string) => { el('replay-message').textContent = text; };
 const number = (n: number) => n.toLocaleString('en-US');
 
-function configFromForm(): Config {
-  const base = presetConfig(value('population'));
+function configFromForm(map?: MapDefinition, population = value('population')): Config {
+  const selected = el<HTMLSelectElement>('map-select').value as Config['map'];
+  const definition = map ?? (selected === 'custom' ? customMap : undefined);
+  const base = presetConfig(population);
+  if (definition) {
+    const { width, height } = MAP_SIZES[definition.size];
+    Object.assign(base, { width, height });
+  }
   const cap = Math.max(base.population, Math.min(MAX_POPULATION, base.width * base.height, value('population-cap')));
-  el<HTMLInputElement>('population-cap').value = String(cap);
-  return { ...base, playerCount: value('player-count') as Config['playerCount'], map: el<HTMLSelectElement>('map-select').value as Config['map'], seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
+  return { ...base, playerCount: definition?.playerCount ?? value('player-count') as Config['playerCount'],
+    map: definition ? 'custom' : selected, ...(definition ? { customMap: definition } : {}),
+    seed: value('seed'), neighbors: value('neighbors') as 4 | 8,
     lateral: value('lateral'), overflow: value('overflow'), attackRange: value('attack-range') as 1 | 2 | 3, directional: value('directional') === 1,
     flankVulnerability: value('flank-vulnerability') === 1,
     health: value('health'), damage: value('damage'), regeneration: value('regeneration'),
-    controlPoints: value('control-mode') === 1, populationCap: cap,
+    controlPoints: value('control-mode') === 1 && (!definition || definition.points.length > 0), populationCap: cap,
     captureTicks: value('capture-ticks'), productionRate: value('production-rate') };
 }
 function loadFormConfig(config: Readonly<Config>): void {
@@ -48,12 +59,32 @@ function loadFormConfig(config: Readonly<Config>): void {
     damage: config.damage, regeneration: config.regeneration, 'control-mode': Number(config.controlPoints),
     'population-cap': config.populationCap, 'capture-ticks': config.captureTicks, 'production-rate': config.productionRate,
   };
-  el<HTMLSelectElement>('map-select').value = config.map;
+  const mapSelect = el<HTMLSelectElement>('map-select');
+  if (config.customMap) {
+    customMap = config.customMap;
+    mapSelect.querySelector('option[value="custom"]')?.remove();
+    mapSelect.add(new Option(customMap.name, 'custom'));
+  }
+  mapSelect.value = config.map;
   const population = el<HTMLSelectElement>('population');
   if (![...population.options].some(option => option.value === String(config.population))) {
     population.add(new Option(String(config.population), String(config.population)));
   }
   for (const [id, setting] of Object.entries(fields)) el<HTMLInputElement | HTMLSelectElement>(id).value = String(setting);
+  syncMapControls();
+}
+function syncMapControls(): void {
+  const definition = el<HTMLSelectElement>('map-select').value === 'custom' ? customMap : undefined;
+  const players = el<HTMLSelectElement>('player-count');
+  players.disabled = Boolean(definition);
+  if (definition) players.value = String(definition.playerCount);
+  const control = el<HTMLSelectElement>('control-mode');
+  control.disabled = definition?.points.length === 0;
+  if (control.disabled) control.value = '0';
+  for (const option of el<HTMLSelectElement>('population').options) {
+    option.disabled = Boolean(definition && populationIssue(definition, Number(option.value)));
+  }
+  el('open-map-editor').textContent = definition ? 'Edit map' : 'Map editor';
 }
 function setPaused(value: boolean): void {
   paused = value;
@@ -61,18 +92,21 @@ function setPaused(value: boolean): void {
   el('pause').textContent = paused ? 'Resume' : 'Pause';
   el('mode-label').textContent = playback ? (paused ? 'REPLAY PAUSED' : 'REPLAY') : (paused ? 'PAUSED' : 'LIVE');
 }
+function startBattle(config: Config): void {
+  sim = new Simulation(config);
+  recorder = new Recorder(sim);
+  playback = undefined;
+  metrics = new Metrics(sim.config.playerCount);
+  verification++;
+  loadFormConfig(sim.config);
+  syncOpponent();
+  setPaused(false);
+  message('New run started.');
+  updateDashboard();
+}
 function reset(): void {
-  try {
-    sim = new Simulation(configFromForm());
-    recorder = new Recorder(sim);
-    playback = undefined;
-    metrics = new Metrics(sim.config.playerCount);
-    verification++;
-    syncOpponent();
-    setPaused(false);
-    message('New run started.');
-    updateDashboard();
-  } catch (error) { message(String(error)); }
+  try { startBattle(configFromForm()); }
+  catch (error) { message(String(error)); }
 }
 function updateComparison(id: string, label: string, cyan: number, amber: number): void {
   const total = cyan + amber;
@@ -181,6 +215,7 @@ function nextTick(): void {
 function frame(now: number): void {
   const elapsed = Math.min(now - lastFrame, 250);
   lastFrame = now;
+  if (editor.isOpen) { requestAnimationFrame(frame); return; }
   if (!paused) {
     const interval = 1000 / (value('tick-rate') * value('speed'));
     accumulator = Math.min(accumulator + elapsed, interval * 5);
@@ -210,6 +245,23 @@ function openSettings(open: boolean): void {
   el('settings').classList.toggle('open', open);
   el('settings-toggle').setAttribute('aria-expanded', String(open));
 }
+let pausedBeforeEditor = false;
+const editor = new MapEditor((map, population) => {
+  const config = configFromForm(map, population);
+  // Restore normal control points when the previous map had none and disabled the setting.
+  if (el<HTMLSelectElement>('control-mode').disabled && map.points.length > 0) config.controlPoints = true;
+  startBattle(config);
+  openSettings(false);
+}, played => {
+  if (!played) setPaused(pausedBeforeEditor);
+});
+el('open-map-editor').onclick = () => {
+  pausedBeforeEditor = paused;
+  setPaused(true);
+  input.clear();
+  editor.open();
+};
+el<HTMLSelectElement>('map-select').onchange = syncMapControls;
 el('settings-toggle').onclick = () => openSettings(!el('settings').classList.contains('open'));
 el('close-settings').onclick = () => openSettings(false);
 el('pause').onclick = () => {
@@ -251,6 +303,7 @@ file.onchange = async () => {
     verification++;
     sim = playback.sim;
     loadFormConfig(sim.config);
+    if (sim.config.customMap) editor.load(sim.config.customMap, sim.config.population);
     syncOpponent();
     metrics = new Metrics(sim.config.playerCount);
     input.clear();

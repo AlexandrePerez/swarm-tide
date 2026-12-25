@@ -19,8 +19,8 @@ The service logs aggregate queue wait per player, negotiation duration, outcome 
 
 ## Validation
 
-Server tests cover the queue, compatibility, signal isolation, cancellation, timeout and origin checks. The browser test opens two pages, queues both and confirms data-channel delivery. CI also runs that test with a local coturn instance and WebRTC forced to use relay candidates. `VITE_MATCH_RELAY_ONLY=1` is read by the development client for this test.
+Server tests cover the queue, compatibility, signal isolation, cancellation, timeout and origin checks. The browser test opens two pages, queues both and confirms data-channel delivery. CI provides WebKit with a local coturn instance for ICE and also runs a Chromium test with WebRTC forced to use relay candidates. `VITE_MATCH_RELAY_ONLY=1` is read by the development client for this test.
 
-For a field test, open the deployed page on Wi-Fi and on a phone using cellular data. Click once on each device. Record wait time, negotiation time and route from the backend logs. Repeat with a relay-only development build and confirm a relay route. Local or CI browser tests establish protocol and relay behavior under controlled conditions. They do not measure carrier connectivity or mobile latency.
+For a field test, open the deployed page on Wi-Fi and on a phone using cellular data. Click once on each device. Record wait time, negotiation time and route from the backend logs. Repeat with a development server in relay-only mode and confirm a relay route. Browser automation measures protocol and relay behavior under controlled conditions. Carrier connectivity and mobile latency require physical devices.
 
 References: [WebRTC peer connections](https://webrtc.org/getting-started/peer-connections), [coturn options and TURN REST credentials](https://github.com/coturn/coturn/wiki/turnserver), [WebRTC statistics](https://w3c.github.io/webrtc-stats/webrtc-stats.html). The added runtime dependency is [ws (MIT)](https://github.com/websockets/ws/blob/master/LICENSE). The TypeScript declarations are [MIT](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE).

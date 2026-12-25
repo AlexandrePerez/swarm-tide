@@ -47,6 +47,8 @@ The combat phase derives team masks on an 8 × 8 grid from the positions after m
 
 ## Future multiplayer
 
-Deterministic lockstep is a candidate. Investigate server coordination, WebSockets, input delays, latency, replay-compatible commands, desync detection, snapshot resynchronization, reconnection, cheating and authoritative verification. Networking is outside the first prototype.
+The matchmaking prototype uses a replaceable WebSocket service for an anonymous duel queue, version checks and WebRTC signaling. Browsers verify the data channel bidirectionally before the service confirms a connection. The service records aggregate timing and route diagnostics and releases the sockets after confirmation. The handshake protocol is independent of the engine and replay formats. See [matchmaking](docs/MATCHMAKING.md).
+
+Deterministic lockstep is a candidate for the next stage. Investigate authority, input delays, latency, replay-compatible commands, desync detection, snapshot resynchronization, reconnection, competitive integrity and authoritative verification.
 
 A future online session owns match cadence and determines when the command batch for the next tick is ready. It can drive the same simulation interface independently of the solo scheduler. Rendering may present the latest completed state while simulation catches up. The solo clock's pause, speed and elapsed-time debt rules apply to local play. An online client must process committed ticks in order or resynchronize from an authoritative snapshot.

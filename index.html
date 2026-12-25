@@ -27,6 +27,7 @@
           <button id="pause" class="primary" type="button">Pause</button>
           <button id="reset" type="button">Reset</button>
           <button id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+          <button id="play-online" type="button" hidden>Play online</button>
         </div>
       </header>
       <main>
@@ -91,6 +92,11 @@
         <p>Tap or drag to steer</p>
       </footer>
     </div>
+    <dialog id="online-dialog" class="online-dialog" aria-labelledby="online-title">
+      <h2 id="online-title">Play online</h2>
+      <p id="online-status" role="status"></p>
+      <button id="close-online" type="button">Back to sandbox</button>
+    </dialog>
     <dialog id="map-editor" class="map-editor" aria-labelledby="map-editor-title">
       <header class="editor-header">
         <h2 id="map-editor-title">Map editor</h2>

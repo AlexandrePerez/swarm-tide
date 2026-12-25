@@ -1,12 +1,15 @@
 {
   "name": "swarm-tide",
-  "version": "0.10.3",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "dev:matchmaking": "node --experimental-strip-types scripts/matchmaking.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -22,8 +25,12 @@
   "devDependencies": {
     "@playwright/test": "1.62.1",
     "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.0",
     "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
   }
 }

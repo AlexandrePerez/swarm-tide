@@ -57,6 +57,8 @@ Version 0.10 adds the local **Map editor** in Battle setup. Choose a size and sw
 
 Map size stays fixed when changing the particle count. On a phone, use landscape and start with Standard. The suggestions are playtest starting points, pending sustained measurements on physical phones.
 
+On short landscape screens, scores, battle controls and diagnostics sit beside the battlefield. The full 16:9 map fits the available space, and opening settings keeps its size.
+
 ## Deployment
 
 The small label below the title shows the package version and GitHub Actions build number and attempt (for example, `v0.9.0 · build 10.1`). The deployment workflow assigns the build number automatically. Development servers display `dev`; production builds outside GitHub Actions display `local build`.

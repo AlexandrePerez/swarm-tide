@@ -61,6 +61,8 @@ On short landscape screens, scores, battle controls and diagnostics sit beside t
 
 Solo play defaults to 30 Hz at 2× speed, targeting 60 ticks per second. During a heavy match, the browser may yield to rendering before processing the next tick. **Ticks/s** shows the actual simulation cadence.
 
+The online prototype matches two players and verifies a WebRTC data channel. To try it locally, run `pnpm dev:matchmaking` alongside `pnpm dev`, open the game in two browser windows and click **Play online** in each. See the [matchmaking setup](docs/MATCHMAKING.md) for deployment and mobile testing.
+
 ## Deployment
 
 The small label below the title shows the package version and GitHub Actions build number and attempt (for example, `v0.9.0 · build 10.1`). The deployment workflow assigns the build number automatically. Development servers display `dev`; production builds outside GitHub Actions display `local build`.

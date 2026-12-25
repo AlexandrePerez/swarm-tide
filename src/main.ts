@@ -11,6 +11,7 @@ import { Renderer } from './renderer.ts';
 import { Input } from './input.ts';
 import { Metrics } from './metrics.ts';
 import { LocalTickScheduler } from './local-tick-scheduler.ts';
+import { MatchClient } from './online/match-client.ts';
 import { SWARM_NAMES, SWARM_COLORS } from './palette.ts';
 import { MapEditor } from './map-editor.ts';
 import { MAP_SIZES, populationIssue } from './simulation/custom-map.ts';
@@ -266,6 +267,26 @@ el('open-map-editor').onclick = () => {
 el<HTMLSelectElement>('map-select').onchange = syncMapControls;
 el('settings-toggle').onclick = () => openSettings(!el('settings').classList.contains('open'));
 el('close-settings').onclick = () => openSettings(false);
+const matchUrl = import.meta.env.VITE_MATCHMAKING_URL ||
+  (import.meta.env.DEV ? `ws://${location.hostname}:8787/match` : undefined);
+if (matchUrl) {
+  const button = el<HTMLButtonElement>('play-online');
+  const dialog = el<HTMLDialogElement>('online-dialog');
+  const online = new MatchClient(matchUrl, text => { el('online-status').textContent = text; },
+    import.meta.env.DEV && import.meta.env.VITE_MATCH_RELAY_ONLY === '1' ? 'relay' : 'all');
+  let wasPaused = false;
+  button.hidden = false;
+  button.onclick = () => {
+    wasPaused = paused;
+    setPaused(true);
+    input.clear();
+    dialog.showModal();
+    online.start();
+  };
+  el('close-online').onclick = () => dialog.close();
+  dialog.onclose = () => { online.stop(); setPaused(wasPaused); };
+  window.addEventListener('pagehide', () => { if (dialog.open) dialog.close(); online.stop(); });
+}
 el('pause').onclick = () => {
   if (playback?.done) { message('Choose Play replay to restart.'); return; }
   if (!playback && sim.finished) { message('Reset to start a new battle.'); return; }

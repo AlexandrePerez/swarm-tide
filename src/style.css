@@ -45,6 +45,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .battlefield { padding: 10px 16px; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; background: radial-gradient(ellipse at center, #172c3c, #111b26 75%); }
 .arena { position: relative; width: min(100cqw, 177.777cqh); aspect-ratio: 16/9; border: 1px solid #466372; border-radius: 5px; overflow: hidden; background: #09131d; box-shadow: 0 12px 48px #07101866; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.arena > canvas { position: absolute; inset: 0; }
 .arena-caption { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; pointer-events: none; font-size: 10px; letter-spacing: .08em; color: #b7c8d3; font-weight: 650; }
 .arena-caption span { white-space: nowrap; }
 #mode-label { background: #20394a; padding: 4px 6px; border-radius: 4px; color: #a7e4ea; }

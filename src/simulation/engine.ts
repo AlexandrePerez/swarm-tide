@@ -1,9 +1,10 @@
 import { nextRandom, mix32 } from './random.ts';
-import { ENGINE_VERSION, SNAPSHOT_VERSION, PLAYER_IDS, integer, validateConfig, validatePoint } from './types.ts';
+import { ENGINE_VERSION, SNAPSHOT_VERSION, SUPPORTED_ENGINE_VERSIONS, PLAYER_IDS, integer, validateConfig, validatePoint } from './types.ts';
 import type { Config, LegacyConfig, VersionSixConfig, VersionFiveConfig, VersionFourConfig, VersionTwoConfig, VersionThreeConfig, PlayerId, Point, Snapshot, TargetCommand } from './types.ts';
 import { createTerrain, nearestWalkable, buildDistanceField, clearLine } from './terrain.ts';
 import { createControlPoints, samplePresence, advanceCapture, restoreControlPoint } from './control.ts';
 import type { ControlPoint } from './control.ts';
+import { parseMap, scaleZone, spawnCells, zoneCenter } from './custom-map.ts';
 
 // The first four directions are cardinal. The last four are diagonal.
 const DX = [1, 0, -1, 0, 1, -1, -1, 1];
@@ -63,7 +64,7 @@ export class Simulation {
 
   constructor(input: Config | VersionSixConfig | VersionFiveConfig | VersionFourConfig | VersionThreeConfig | VersionTwoConfig | LegacyConfig, snapshot?: Snapshot) {
     this.engineVersion = snapshot?.engineVersion ?? ENGINE_VERSION;
-    if (![1, 2, 3, 4, 5, 6, ENGINE_VERSION].includes(this.engineVersion)) throw new Error('Unsupported engine version');
+    if (!SUPPORTED_ENGINE_VERSIONS.includes(this.engineVersion)) throw new Error('Unsupported engine version');
     if (snapshot && snapshot.version !== this.engineVersion) throw new Error('Unsupported snapshot version');
     const config: Config = { ...input, playerCount: 'playerCount' in input ? input.playerCount : 2, attackRange: 'attackRange' in input ? input.attackRange : 1,
       directional: 'directional' in input ? input.directional : false,
@@ -74,6 +75,10 @@ export class Simulation {
       populationCap: 'populationCap' in input ? input.populationCap : input.population,
       captureTicks: 'captureTicks' in input ? input.captureTicks : 180,
       productionRate: 'productionRate' in input ? input.productionRate : 120 };
+    if (config.map === 'custom') {
+      if (this.engineVersion < 8) throw new Error('Custom maps require engine version 8');
+      config.customMap = parseMap(config.customMap);
+    }
     validateConfig(config);
     if (this.engineVersion < 7 && config.flankVulnerability) throw new Error('Old snapshots cannot use flank vulnerability');
     if (snapshot && this.engineVersion >= 7 && !('flankVulnerability' in input)) throw new Error('Version-seven snapshots require flank vulnerability');
@@ -118,7 +123,7 @@ export class Simulation {
     if (config.overflow > 0) {
       this.pressureCache = this.players.map(() => new Uint8Array(width * height));
       this.pressureDelta = new Int16Array((width + 1) * (height + 1));
-      if (config.map === 'obstacles') {
+      if (config.map !== 'empty') {
         this.nearWalls = new Uint8Array(width * height);
         for (let cell = 0; cell < this.terrain.length; cell++) {
           if (!this.terrain[cell]) continue;
@@ -132,7 +137,7 @@ export class Simulation {
       }
     }
     this.controlPoints = createControlPoints(config, this.terrain);
-    if (config.map === 'obstacles') {
+    if (config.map !== 'empty') {
       this.fields = this.players.map(() => new Int32Array(width * height));
       this.navigationQueue = new Int32Array(width * height);
     }
@@ -141,7 +146,10 @@ export class Simulation {
     this.priorities = new Uint32Array(slots);
     this.incoming = new Uint32Array(slots);
     this.randomState = seed || 0x6d2b79f5;
+    const customMap = config.customMap;
+    const zones = customMap ? customMap.spawns.map(zone => scaleZone(zone!, customMap.size)) : undefined;
     this.targets = this.players.map(player => {
+      if (zones) return zoneCenter(zones[player]);
       const x = player % 2 === 0 ? Math.floor(width / 4) : width - 1 - Math.floor(width / 4);
       const top = config.playerCount === 2 ? Math.floor(height / 2) : Math.floor(height / 4);
       const y = player < 2 ? top : height - 1 - top;
@@ -152,6 +160,17 @@ export class Simulation {
     } else {
       for (const player of this.players) {
         const start = this.playerStart(player), count = initialCounts[player];
+        if (zones) {
+          const positions = spawnCells(zones[player], width, count);
+          positions.forEach((cell, offset) => {
+            const id = start + offset;
+            this.positions[id] = cell;
+            this.occupancy[cell] = id;
+            this.health[id] = this.maxHealth;
+          });
+          this.counts[player] = positions.length;
+          continue;
+        }
         const halfWidth = Math.floor(width / 2);
         const areaHeight = config.playerCount === 4 ? Math.floor(height / 2) : height;
         let blockWidth = 1;
@@ -498,7 +517,8 @@ export class Simulation {
   }
 
   snapshot(): Snapshot {
-    const { flankVulnerability, ...versionSixConfig } = this.config;
+    const { customMap, ...versionSevenConfig } = this.config;
+    const { flankVulnerability, ...versionSixConfig } = versionSevenConfig;
     const { overflow, ...versionFiveConfig } = versionSixConfig;
     const { playerCount, ...versionFourConfig } = versionFiveConfig;
     const { controlPoints, populationCap, captureTicks, productionRate, ...versionThreeConfig } = versionFourConfig;
@@ -506,7 +526,8 @@ export class Simulation {
     const { attackRange, directional, ...legacyConfig } = versionTwoConfig;
     const config = this.engineVersion === 1 ? legacyConfig : this.engineVersion === 2 ? versionTwoConfig
       : this.engineVersion === 3 ? versionThreeConfig : this.engineVersion === 4 ? versionFourConfig
-        : this.engineVersion === 5 ? versionFiveConfig : this.engineVersion === 6 ? versionSixConfig : { ...this.config };
+      : this.engineVersion === 5 ? versionFiveConfig : this.engineVersion === 6 ? versionSixConfig
+        : this.engineVersion === 7 ? versionSevenConfig : { ...versionSevenConfig, ...(customMap ? { customMap } : {}) };
     const points = this.engineVersion >= 4 ? { controlPoints: this.controlPoints.map(({ owner, challenger, progress, credit }) =>
       ({ owner, challenger, progress, credit })) } : {};
     return { version: this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, engineVersion: this.engineVersion, config,
@@ -515,7 +536,7 @@ export class Simulation {
   }
 
   static fromSnapshot(snapshot: Snapshot): Simulation {
-    if (![1, 2, 3, 4, 5, 6, ENGINE_VERSION].includes(snapshot.engineVersion) ||
+    if (!SUPPORTED_ENGINE_VERSIONS.includes(snapshot.engineVersion) ||
       snapshot.version !== snapshot.engineVersion) throw new Error('Unsupported snapshot version');
     return new Simulation(snapshot.config, snapshot);
   }
@@ -555,11 +576,18 @@ export class Simulation {
     };
     const c = this.config;
     const ruleFields = this.engineVersion === 1 ? [] : [c.attackRange, Number(c.directional)];
-    if (this.engineVersion >= 3) ruleFields.push(Number(c.map === 'obstacles'));
+    if (this.engineVersion >= 3) ruleFields.push(c.map === 'custom' ? 2 : Number(c.map === 'obstacles'));
     if (this.engineVersion >= 4) ruleFields.push(Number(c.controlPoints), c.populationCap, c.captureTicks, c.productionRate);
     if (this.engineVersion >= 5) ruleFields.push(c.playerCount);
     if (this.engineVersion >= 6) ruleFields.push(c.overflow);
     if (this.engineVersion >= 7) ruleFields.push(Number(c.flankVulnerability));
+    if (c.customMap) {
+      const map = c.customMap;
+      ruleFields.push(map.version, map.walls.length, ...map.walls, map.spawns.length);
+      for (const zone of map.spawns) ruleFields.push(zone!.x, zone!.y, zone!.width, zone!.height);
+      ruleFields.push(map.points.length);
+      for (const point of map.points) ruleFields.push(point.x, point.y);
+    }
     for (const value of [this.engineVersion, this.engineVersion === ENGINE_VERSION ? SNAPSHOT_VERSION : this.engineVersion, c.width, c.height, c.population, c.seed, c.neighbors,
       c.lateral, c.health, c.damage, c.regeneration, ...ruleFields, this.tick, this.randomState,
       ...this.targets.flatMap(target => [target.x, target.y])]) word(value);

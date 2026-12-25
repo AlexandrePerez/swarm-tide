@@ -45,6 +45,17 @@ Version 0.8 enables **Flank vulnerability** by default. A fighter receives 100%,
 
 Version 0.9 selects **Strategic AI** by default. It plans routes and territorial objectives using terrain connectivity and local swarm influence, and evaluates both sides of directional combat. The earlier Tactical AI, Patrol and Manual modes remain selectable. See the [AI roadmap](docs/AI_ROADMAP.md) for benchmark results and limitations.
 
+Version 0.10 adds the local **Map editor** in Battle setup. Choose a size and swarm count, draw a spawn rectangle for each color, then paint walls and place control points. **Playtest** uses the current battle rules. Open **Edit map** from the settings to continue editing. **Export map** downloads the JSON file for backup and sharing, and **Import map** opens it. Drafts are kept in memory until the page closes. Custom replays contain the map and still use the normal replay controls.
+
+| Map size | Simulation grid | Suggested starting population |
+|---|---:|---:|
+| Compact | 224 × 126 | 5,000 |
+| Standard (default) | 320 × 180 | 10,000 |
+| Large | 480 × 270 | 25,000 |
+| XL (experimental) | 672 × 378 | 25,000 |
+
+Map size stays fixed when changing the particle count. On a phone, use landscape and start with Standard. The suggestions are playtest starting points, pending sustained measurements on physical phones.
+
 ## Deployment
 
 The small label below the title shows the package version and GitHub Actions build number and attempt (for example, `v0.9.0 · build 10.1`). The deployment workflow assigns the build number automatically. Development servers display `dev`; production builds outside GitHub Actions display `local build`.

@@ -6,7 +6,7 @@
 - Positioning, concave formations and encirclement should matter through local geometry. Enemy particles are destroyed. Army-wide encirclement bonuses are excluded.
 - Strategic control points persist after capture and produce particles at their locations. A hard global population cap limits resource use.
 - Up to four human or bot players, solo and eventually online. Landscape mobile-first browser UI, full map visible, single-finger and mouse controls. Solo offline and installable PWA are future goals.
-- Future maps are editable by developers and players. Initial experiments use a blank rectangular battlefield. The second experimental map has three symmetric, impassable obstacles, connected passages and walls that block attacks.
+- Maps are editable by developers and players. The built-in maps are an empty battlefield and Three gates, with symmetric impassable walls and connected passages. Walls block attacks.
 
 ## Hypotheses and experiments
 
@@ -26,4 +26,4 @@
 
 ## Prototype scope
 
-Two or four swarms, collision, local combat, configurable rules, tactical or scripted opponent, manual control, performance diagnostics and replays. Map editing, networking, campaign, editor, advanced graphics, monetization, final licensing and full PWA integration are outside this mission.
+Two or four swarms, collision, local combat, configurable rules, bot opponents, manual control, performance diagnostics and replays. The local map editor includes four landscape sizes, walls, player spawns, neutral control points, playtesting and JSON files. Shared map hosting, networking, campaign, advanced graphics, monetization, final licensing and full PWA integration are outside the current scope.

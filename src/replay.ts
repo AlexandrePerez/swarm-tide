@@ -1,8 +1,8 @@
 import { Simulation } from './simulation/engine.ts';
-import { ENGINE_VERSION, integer, validatePoint } from './simulation/types.ts';
+import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, integer, validatePoint } from './simulation/types.ts';
 import type { Snapshot, TargetCommand } from './simulation/types.ts';
 
-export const REPLAY_VERSION = 7;
+export const REPLAY_VERSION = 8;
 export interface Replay {
   version: number;
   engineVersion: number;
@@ -35,7 +35,7 @@ export class Playback {
   private index = 0;
 
   constructor(replay: Replay) {
-    const supported = replay.version === replay.engineVersion && [1, 2, 3, 4, 5, 6, REPLAY_VERSION].includes(replay.version);
+    const supported = replay.version === replay.engineVersion && SUPPORTED_ENGINE_VERSIONS.includes(replay.version);
     if (!supported || replay.initial.engineVersion !== replay.engineVersion) throw new Error('Unsupported replay version');
     this.sim = Simulation.fromSnapshot(replay.initial);
     integer(replay.endTick, this.sim.tick, 0xffffffff, 'end tick');

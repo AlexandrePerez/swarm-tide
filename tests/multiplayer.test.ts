@@ -108,7 +108,7 @@ describe('four-player free-for-all', () => {
     }
     expect(a.snapshot()).toEqual(b.snapshot());
     const replay = recorder.finish(a);
-    expect(replay.version).toBe(7);
+    expect(replay.version).toBe(8);
     expect(verifyReplay(replay)).toBe(true);
     expect(new Set(replay.commands.map(command => command.playerId))).toEqual(new Set([0, 1, 2, 3]));
     const restored = Simulation.fromSnapshot(a.snapshot());

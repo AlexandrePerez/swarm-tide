@@ -39,6 +39,8 @@ The v0.9 Strategic AI builds walkable components within 8-by-8 blocks and connec
 
 ## Performance and experiments
 
+Version 8 supports custom maps. Map files use a separate version-1 JSON format with a fixed 64 × 36 authoring grid and one of four 16:9 simulation sizes. Integer-scaled rectangles preserve tile adjacency and keep any accepted map connected. Spawns are disjoint, fully walkable rectangles. Starting particles fill concentric Chebyshev rings around each spawn center in row-major order. Control point centers are canonicalized in row-major order and use the existing capture and production rules. The headless engine rebuilds the terrain mask and distance fields from the embedded map definition. Version-8 hashes cover gameplay geometry, while names are display metadata. Versions 1–7 retain their snapshot layouts, rules and hashes.
+
 Canvas 2D and a reusable pixel buffer provide the first rendering baseline. Record the simulation median/p95, FPS, input-to-application delay and memory where measurable at 1k, 5k, 10k, 25k, 50k and 100k particles. Test sustained workloads and actual mobile devices when available. Choose population and graphical quality based on measurements. Evaluate WebGL2, workers or Rust/WASM only if evidence warrants the complexity.
 
 ## Future multiplayer

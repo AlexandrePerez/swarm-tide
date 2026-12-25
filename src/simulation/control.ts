@@ -1,5 +1,6 @@
 import type { Config, ControlPointState, PlayerId } from './types.ts';
 import { integer } from './types.ts';
+import { scalePoint } from './custom-map.ts';
 
 export interface ControlPoint extends ControlPointState {
   x: number;
@@ -21,7 +22,10 @@ export function createControlPoints(config: Config, terrain: Uint8Array): Contro
   const radius = Math.max(2, Math.floor(height * 45 / 1000));
   const topY = Math.floor(height * 27 / 100);
   const midX = Math.floor(width * 18 / 100);
-  const centers = config.playerCount === 4
+  const centers = config.customMap ? config.customMap.points.map(point => {
+    const { x, y } = scalePoint(point, config.customMap!.size);
+    return [2 * x, 2 * y];
+  }) : config.playerCount === 4
     ? [[2 * midX, height - 1], [2 * (width - 1 - midX), height - 1],
       [width - 1, 2 * topY], [width - 1, 2 * (height - 1 - topY)]]
     : [[2 * leftX, 2 * lowerY], [width - 1, 2 * topY], [2 * (width - 1 - leftX), 2 * lowerY]];

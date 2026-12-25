@@ -85,3 +85,31 @@ select, input[type=number] { width: 100%; min-width: 0; padding: 5px 7px; }
 .multi-bar { grid-column: 2 / -1; height: 6px; display: flex; overflow: hidden; border-radius: 3px; background: #293a4a; }
 .multi-bar span { height: 100%; transition: width .2s linear; }
 @media (max-width: 520px) { .multi-scoreboard { order: 3; min-width: 100%; max-width: none; } }
+
+.map-editor {
+  position: fixed; inset: 0; margin: 0; border: 0; background: #101923; color: inherit;
+  width: 100%; height: 100%; max-width: none; max-height: none; overflow: auto;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.map-editor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+.editor-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.editor-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(185px, 250px); gap: 8px; min-height: 0; }
+.editor-preview { display: grid; place-items: center; container-type: size; min-height: 0; background: #14212d; }
+.editor-arena { width: min(100cqw, 177.777cqh); aspect-ratio: 16/9; outline: 1px solid #466372; }
+.editor-controls { overflow-y: auto; padding: 2px 6px 2px 2px; display: flex; flex-direction: column; gap: 6px; }
+.editor-controls label { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 6px; }
+.editor-controls input[type=text] {
+  min-width: 0; min-height: 34px; padding: 6px; background: #1b2b39; color: inherit;
+  border: 1px solid #3c5265; border-radius: 6px;
+}
+.editor-controls button, .editor-controls select { padding-inline: 5px; }
+.editor-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.editor-status { color: var(--muted); margin: 0; min-height: 17px; }
+.editor-status[data-error] { color: #ffba88; }
+@media (orientation: portrait) {
+  .map-editor[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .editor-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .editor-preview { container-type: inline-size; }
+  .editor-arena { width: 100%; }
+}

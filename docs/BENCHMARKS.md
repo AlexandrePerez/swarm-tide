@@ -113,3 +113,21 @@ All eight browser benchmark cases passed. The reported Chromium heap was 9.54–
 ## Version-six overflow experiment
 
 See [Overflow movement experiment](OVERFLOW_EXPERIMENT.md) for the 32 movement and eight directional-combat scenarios comparing pressure levels on both maps.
+
+## Custom map sizes — version 0.10
+
+Run `pnpm bench:browser custom-map.bench.ts`. Measured on Windows x64, Ryzen 7 2700X, headless Chromium and Canvas 2D with an 800 × 450 canvas. A four-swarm map with walls and control points uses three Strategic AI opponents, a scripted human slot, directional combat, flank vulnerability and medium overflow. The scheduler targets 30 ticks/s. After 120 warm-up ticks, the benchmark samples 100 animation intervals and the simulation ticks during them. Preparation includes map validation, simulation initialization and the shared AI graph. Input is a separate, single pointer-to-tick sample from the interactive sandbox and varies with tick phase.
+
+| Size | Particles | Preparation (ms) | Tick p95 with AI (ms) | FPS | Ticks/s | Input sample (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Compact | 10,000 | 22.5 | 10.0 | 60.0 | 30.0 | 21.6 |
+| Standard | 10,000 | 31.7 | 6.9 | 60.0 | 30.0 | 7.0 |
+| Large | 10,000 | 46.9 | 9.9 | 60.0 | 30.0 | 40.6 |
+| XL | 10,000 | 69.8 | 10.9 | 60.0 | 30.0 | 9.8 |
+| Large | 25,000 | 51.4 | 17.1 | 60.0 | 30.0 | 0.6 |
+| XL | 25,000 | 74.8 | 18.8 | 60.0 | 30.0 | 12.8 |
+| XL | 50,000 | 75.3 | 31.1 | 55.6 | 30.0 | 0.3 |
+
+Different map sizes change when and where swarms meet, so these runs compare complete workloads at the same starting population. The XL 50k case approaches the 33.3 ms tick budget and has lower animation cadence. These are short desktop measurements. To compare on an Android phone and on an iPhone, set 30 Hz and 1× speed, play for five minutes and record tick p95, frame rate, input delay and changes after warm-up. Sustained performance, thermals and physical-device input remain unmeasured.
+
+Validation passed locally with 52 unit tests, 16 browser tests, seven benchmark scenarios, TypeScript and a Vite production build. Browser tests preserve v1–v7 reference behavior and compare the custom-map fingerprint against Node in Chromium, Firefox, WebKit and landscape touch emulation.
